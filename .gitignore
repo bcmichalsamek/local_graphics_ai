@@ -2,3 +2,8 @@ venv/
 *.png
 __pycache__/
 *.pyc
+*.html
+sync.sh
+fuj_*
+scifi_*
+ava_*
