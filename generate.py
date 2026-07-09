@@ -2,7 +2,8 @@ import argparse
 import sys
 import os
 import re
-from diffusers import StableDiffusionPipeline
+from PIL import Image
+from diffusers import StableDiffusionPipeline, StableDiffusionImg2ImgPipeline, StableDiffusionInpaintPipeline
 import torch
 
 def parse_size(s):
@@ -54,6 +55,11 @@ USAGE = f"""Generate images from text prompts using Stable Diffusion (CPU-friend
 Usage:
   python generate.py "your prompt" [options]
 
+Modes:
+  generate (default)   Text-to-image
+  img2img              Generate variations from an input image  (--init-image)
+  inpaint              Repaint masked area of an input image    (--init-image --mask)
+
 Examples:
   python generate.py "a cat wearing a hat"
   python generate.py "fantasy landscape, mountains" --steps 30 --guidance 8
@@ -62,6 +68,8 @@ Examples:
   python generate.py "portrait" --size 768 --model Lykon/dreamshaper-8
   python generate.py "naked woman" --style porn
   python generate.py "oil painting" --style fantasy
+  python generate.py "make it oil painting" --mode img2img --init-image photo.jpg --strength 0.6
+  python generate.py "replace car with bike" --mode inpaint --init-image scene.jpg --mask mask.png
 
 {RECOMMENDED_MODELS}
 All options:
@@ -73,24 +81,32 @@ parser = argparse.ArgumentParser(
     add_help=False,
 )
 parser.add_argument("prompt", type=str, nargs="?", default=None, help="Text prompt")
+parser.add_argument("--mode", type=str, default="generate", choices=["generate", "img2img", "inpaint"],
+                    help="Pipeline mode: generate, img2img, or inpaint (default: generate)")
+parser.add_argument("--init-image", type=str, default=None,
+                    help="Input image path (required for img2img and inpaint)")
+parser.add_argument("--mask", type=str, default=None,
+                    help="Mask image path (required for inpaint). White = keep, black = repaint")
+parser.add_argument("--strength", type=float, default=0.7,
+                    help="How much to transform the image (0-1, default: 0.7). Higher = more change")
 parser.add_argument("--style", type=str, default=None, choices=list(STYLES.keys()),
                     help=f"Preset style (overrides --model/--unsafe). Choices:\n{STYLE_HELP}")
 parser.add_argument("--output", type=str, default="output.png", help="Output filename")
 parser.add_argument("--model", type=str, default="segmind/tiny-sd",
                     help="HuggingFace model ID (default: segmind/tiny-sd)")
 parser.add_argument("--steps", type=int, default=25,
-                    help="Inference steps — more = better quality but slower (default: 25, range: 10-50)")
+                    help="Inference steps (default: 25, range: 10-50)")
 parser.add_argument("--guidance", type=float, default=7.0,
-                    help="Guidance scale — how closely to follow prompt (default: 7.0, range: 1-15)")
+                    help="Guidance scale (default: 7.0, range: 1-15)")
 parser.add_argument("--neg", type=str, default=None,
-                    help="Negative prompt — what to avoid (e.g. 'blurry, ugly, deformed')")
+                    help="Negative prompt (e.g. 'blurry, ugly, deformed')")
 parser.add_argument("--size", type=parse_size, default=None,
                     help="Image size: WxH (e.g. 768x512) or N for square (e.g. 512). Overrides --width/--height")
 parser.add_argument("--width", type=int, default=512, help="Image width (default: 512)")
 parser.add_argument("--height", type=int, default=512, help="Image height (default: 512)")
 parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducibility")
 parser.add_argument("--help", action="store_true", help="Show this help message")
-parser.add_argument("--unsafe", action="store_true", help="Disable NSFW safety checker (removes filter)")
+parser.add_argument("--unsafe", action="store_true", help="Disable NSFW safety checker")
 parser.add_argument("--frames", type=int, default=1,
                     help="Number of frames to generate (default: 1). >1 enables video mode")
 parser.add_argument("--morph", type=str, default=None,
@@ -110,27 +126,52 @@ if args.style:
     if s["unsafe"]:
         args.unsafe = True
 
+if args.mode in ("img2img", "inpaint") and not args.init_image:
+    print("Error: --init-image is required for img2img and inpaint modes")
+    sys.exit(1)
+
+if args.mode == "inpaint" and not args.mask:
+    print("Error: --mask is required for inpaint mode")
+    sys.exit(1)
+
 if args.size:
     args.width, args.height = args.size
 
 is_video = args.frames > 1
 
 try:
-    pipe = StableDiffusionPipeline.from_pretrained(args.model, torch_dtype=torch.float32)
+    base_pipe = StableDiffusionPipeline.from_pretrained(args.model, torch_dtype=torch.float32)
 except Exception as e:
     print(f"\nError loading model '{args.model}': {e}")
     print()
     print("Possible fixes:")
-    print(f"  1. Check the model name is correct (see recommendations above)")
-    print(f"  2. If the model requires authentication:")
-    print(f"     huggingface-cli login")
+    print("  1. Check the model name is correct (see recommendations above)")
+    print("  2. If the model requires authentication:")
+    print("     huggingface-cli login")
     print(f"  3. Use the default model instead:")
     print(f"     python {sys.argv[0]} \"{args.prompt}\" --model segmind/tiny-sd")
     sys.exit(1)
+
+if args.mode == "img2img":
+    pipe = StableDiffusionImg2ImgPipeline.from_pipe(base_pipe)
+elif args.mode == "inpaint":
+    pipe = StableDiffusionInpaintPipeline.from_pipe(base_pipe)
+else:
+    pipe = base_pipe
+
 pipe = pipe.to("cpu")
 pipe.enable_attention_slicing()
 if args.unsafe:
     pipe.safety_checker = None
+
+init_image = None
+if args.init_image:
+    init_image = Image.open(args.init_image).convert("RGB")
+    init_image = init_image.resize((args.width, args.height))
+
+mask_image = None
+if args.mask:
+    mask_image = Image.open(args.mask).convert("RGB").resize((args.width, args.height))
 
 if is_video:
     out_dir = os.path.splitext(args.output)[0]
@@ -161,7 +202,6 @@ if is_video:
 
     print(f"\nFrames saved to {out_dir}/")
 
-    # Try to stitch video with ffmpeg
     video_path = args.output
     ret = os.system(f'ffmpeg -y -framerate {args.fps} -i {out_dir}/frame_%04d.png -c:v libx264 -pix_fmt yuv420p "{video_path}" 2>/dev/null')
     if ret == 0:
@@ -178,18 +218,35 @@ kwargs = {
     "prompt": args.prompt,
     "num_inference_steps": args.steps,
     "guidance_scale": args.guidance,
-    "width": args.width,
-    "height": args.height,
     "generator": generator,
 }
+
+if args.mode == "generate":
+    kwargs["width"] = args.width
+    kwargs["height"] = args.height
+elif args.mode == "img2img":
+    kwargs["image"] = init_image
+    kwargs["strength"] = args.strength
+elif args.mode == "inpaint":
+    kwargs["image"] = init_image
+    kwargs["mask_image"] = mask_image
+    kwargs["strength"] = args.strength
+    kwargs["width"] = args.width
+    kwargs["height"] = args.height
+
 if args.neg:
     kwargs["negative_prompt"] = args.neg
 
+print(f"Mode: {args.mode}")
 if args.style:
     print(f"Style: {args.style}" if not args.unsafe else f"Style: {args.style} (unsafe)")
 print(f"Model: {args.model}")
 print(f"Prompt: \"{args.prompt}\"")
 print(f"Steps: {args.steps} | Guidance: {args.guidance} | Size: {args.width}x{args.height}")
+if args.mode != "generate":
+    print(f"Init: {args.init_image} | Strength: {args.strength}")
+if args.mode == "inpaint":
+    print(f"Mask: {args.mask}")
 if args.neg:
     print(f"Negative: \"{args.neg}\"")
 if args.seed:
