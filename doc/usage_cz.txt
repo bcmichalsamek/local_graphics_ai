@@ -1,0 +1,544 @@
+================================================================================
+LOCAL GRAPHICS AI — ÚPLNÁ UŽIVATELSKÁ DOKUMENTACE
+================================================================================
+
+Autor: tony
+Datum: 2026-07-09
+
+Tento dokument pokrývá každý aspekt použití nástroje local_graphics_ai
+(generate.py), od základního generování obrázků přes pokročilé pracovní
+postupy, animace až po omezení frameworku.
+
+================================================================================
+1.  CO TO JE
+================================================================================
+
+Jednosouborový Python skript, který spouští Stable Diffusion zcela na CPU.
+Není potřeba GPU. Používá knihovny diffusers + torch + Pillow.
+
+  python generate.py "váš text" [parametry]
+
+================================================================================
+2.  REŽIMY
+================================================================================
+
+K dispozici jsou tři režimy, volí se parametrem --mode.
+
+2.1  generate (výchozí) — Text na obrázek
+───────────────────────────────────────────
+Vytvoří obrázek z čistého textu. Není potřeba vstupní obrázek. Model začíná
+od náhodného šumu a iterativně ho odstraňuje, aby odhalil váš obrázek.
+
+  python generate.py "kočka v klobouku, fotorealistické"
+
+2.2  img2img — Obrázek na obrázek
+───────────────────────────────────
+Vezme existující obrázek a vytvoří jeho novou variaci řízenou vaším textem.
+Parametr --strength určuje, jak moc se výstup liší od vstupu.
+
+  python generate.py "udělej z toho olejomalbu" \\
+    --mode img2img --init-image foto.jpg --strength 0.6
+
+Typické hodnoty --strength:
+  0.1–0.3   jemné úpravy
+  0.4–0.6   střední (změna stylu, textury)
+  0.7–0.9   výrazné (nahrazení objektu)
+  1.0       zcela nový obrázek
+
+2.3  inpaint — Domalování
+───────────────────────────
+Přemaluje pouze maskovanou oblast vstupního obrázku. Vše mimo masku zůstává
+nedotčeno.
+
+  python generate.py "červené sportovní auto" \\
+    --mode inpaint --init-image scena.jpg --mask maska.png
+
+Barvy v masce:
+  • BÍLÁ = PONECHAT (nedotčeno)
+  • ČERNÁ = PŘEMALOVAT (vygenerováno z textu)
+
+Masku vytvoříte v libovolném editoru obrázků jako černo-bílý PNG.
+
+Tipy pro inpaint:
+  • Rozmázněte okraje masky pro přirozené přechody.
+  • Masku udělejte o něco větší než nahrazovaný objekt.
+  • Okolní plocha by měla být jednoduchá.
+
+================================================================================
+3.  ÚPLNÝ REFERENČNÍ SEZNAM PARAMETRŮ
+================================================================================
+
+  prompt        Textový popis obrázku (povinný).
+
+  --help        Zobrazí nápovědu.
+
+  --mode        generate | img2img | inpaint (výchozí: generate)
+
+  --init-image  Cesta ke vstupnímu obrázku (vyžadováno pro img2img a inpaint).
+
+  --mask        Cesta k masce (vyžadováno pro inpaint).
+
+  --strength    Míra transformace 0–1 (výchozí 0.7).
+
+  --style       Předvolba stylu: fast | realistic | porn | anime | fantasy.
+
+  --output      Výstupní soubor (výchozí: output.png).
+
+  --model       ID modelu z HuggingFace (výchozí: segmind/tiny-sd).
+
+  --steps       Počet kroků denoisingu (výchozí: 25, rozsah: 10–50).
+
+  --guidance    Míra následování textu (výchozí: 7.0, rozsah: 1–15).
+
+  --neg         Negativní prompt — co v obrázku NECHcete.
+
+  --size        Rozměry ve formátu ŠxV, např. 768x512 (přepíše --width/--height).
+
+  --width       Šířka v pixelech (výchozí: 512).
+
+  --height      Výška v pixelech (výchozí: 512).
+
+  --seed        Celé číslo pro reprodukovatelnost.
+
+  --unsafe      Vypne bezpečnostní filtr (nutné pro explicitní obsah).
+
+  --frames      Počet snímků (výchozí: 1; >1 aktivuje video režim).
+
+  --morph       Text připojovaný každému snímku pro animaci / progresi.
+
+  --fps         Snímky za sekundu pro výstupní video (výchozí: 8).
+
+================================================================================
+4.  JAK PSÁT KVALITNÍ PROMPTY
+================================================================================
+
+Dobrý prompt obsahuje: předmět, akci, prostředí, osvětlení a styl.
+
+  "Mladá žena stojící na pláži při západu slunce, červené šaty,
+   fotorealistické, detailní obličej, měkké osvětlení"
+
+Užitečné kategorie slov:
+  Fotografie:   fotorealistický, hyperrealistický, kinematografický, 8K, HDR
+  Osvětlení:    zlatá hodinka, volumetrické osvětlení, měkké světlo
+  Detail:       vysoce detailní, ostré zaostření, jemná textura
+  Negativní:    rozmazané, ošklivé, deformované, špatná anatomie
+
+Mýty:
+  • Kratší prompt NENÍ lepší — buďte popisní.
+  • Opakování klíčového slova může posílit jeho efekt.
+  • Čárky jen oddělují tokeny, nejsou magické.
+
+================================================================================
+5.  --STEPS — POČET KROKŮ
+================================================================================
+
+Každý krok je jedna iterace odstraňování šumu.
+
+  Kroky  Kvalita                         Rychlost
+  ─────  ───────                         ────────
+  10–14  Hrubé, ale rozpoznatelné        Velmi rychlé
+  15–25  Optimální pro většinu modelů    Rychlé
+  26–35  Malé zlepšení                   Střední
+  36–50  Okrajové zisky                  Pomalé
+  >50    Zbytečné nebo škodlivé          Nepraktické
+
+Reálné časy na CPU (na krok):
+  segmind/tiny-sd         ~2 s/krok
+  dreamshaper-8           ~4 s/krok
+  Realistic Vision V5.1   ~5 s/krok
+
+Použijte nízký počet kroků (10–15) pro rychlé testování.
+Použijte střední počet (25–30) pro finální obrázek.
+Nepřekračujte 40–50 — kvalita se dále nezlepšuje.
+
+================================================================================
+6.  --GUIDANCE — MÍRA NÁSLEDOVÁNÍ PROMPTU
+================================================================================
+
+  1–3     Volné, kreativní, ignoruje prompt
+  5–7     Vyvážené (výchozí 7.0)
+  8–10    Silné následování, může přesytit barvy
+  >10     Striktní, ale může způsobit artefakty
+
+Při nízkém --steps použijte vyšší --guidance.
+Při vysokém --steps pomáhá nižší --guidance předejít nepřirozeným výsledkům.
+
+================================================================================
+7.  --SEED — REPRODUKOVATELNOST
+================================================================================
+
+7.1  Co --seed DĚLÁ
+─────────────────────
+Seed inicializuje generátor náhodných čísel, který vytváří počáteční šum.
+Stejný seed + stejný prompt + stejný model + stejné steps + stejné guidance
++ stejná velikost = naprosto stejný výstupní obrázek.
+
+  python generate.py "kočka" --seed 42 --output a.png
+  python generate.py "kočka" --seed 42 --output b.png
+  # a.png a b.png jsou identické
+
+7.2  Co --seed ZARUČUJE a CO NEZARUČUJE
+─────────────────────────────────────────
+  ✓  Stejný obrázek při opakovaném spuštění se stejnými parametry.
+  ✓  Podobná kompozice při podobných promptech (stejný seed ≈ stejné rozložení).
+  ✗  Stejný obrázek napříč různými modely.
+  ✗  Stejný obrázek s jiným počtem kroků.
+  ✗  Stejný obrázek s jinou hodnotou guidance.
+  ✗  Stejná osoba/postava — seed určuje rozložení šumu, ne identitu.
+  ✗  Reprodukovatelnost napříč verzemi softwaru.
+
+7.3  Jak najít dobrý seed
+───────────────────────────
+Projděte seed v cyklu a vyberte nejlepší kompozici:
+
+  for s in 1 5 10 25 50 100 250 500 1000; do
+    python generate.py "váš prompt" --seed $s --output "seed_$s.png"
+  done
+
+7.4  Seed ve video režimu
+──────────────────────────
+S --frames > 1 dostane každý snímek seed = základní_seed + číslo_snímku.
+Bez --seed je každý snímek zcela náhodný.
+
+================================================================================
+8.  NEGATIVNÍ PROMPTY
+================================================================================
+
+--neg říká modelu, čemu se VYHNOUT:
+
+  python generate.py "portrét" --neg "brýle, vousy, klobouk, rozmazané"
+
+Obvyklé ingredience negativního promptu:
+  Kvalita:      rozmazané, ošklivé, deformované, nízká kvalita
+  Anatomie:     navíc končetiny, špatná anatomie, znetvořené
+  Vady:         vodoznak, text, podpis, logo, rámeček
+  Styl:         amatérské, kreslené, zrnitý šum
+
+Používejte 3–10 krátkých slov. Spotřebovávají stejný token limit jako
+hlavní prompt (max 75 tokenů pro SD 1.x).
+
+================================================================================
+9.  ROZMĚRY A POMĚR STRAN
+================================================================================
+
+  Poměr  Rozměry    Použití
+  ─────  ─────────  ─────────────
+  1:1    512×512    Obecné, ikony, avatary (výchozí)
+  3:2    768×512    Krajiny
+  2:3    512×768    Portréty
+  16:9   682×384    Širokoúhlé
+  4:3    680×510    Klasická fotografie
+
+Všechny SD 1.x modely byly trénovány primárně na 512×512.
+Nepravidelné rozměry mohou produkovat opakující se objekty nebo divná pozadí.
+Pro video používejte menší rozměry (320×240, 480×360).
+
+================================================================================
+10. MODELY
+================================================================================
+
+Model                          Velikost Rychlost  Poznámka
+─────────────────────────────  ──────── ────────  ───────────────────────
+segmind/tiny-sd                1.7 GB   ★★★★★    Výchozí, rychlý, slušný
+nitrosocke/mo-di-diffusion     1.5 GB   ★★★★     Anime/manga styl
+CompVis/stable-diffusion-v1-4  1.8 GB   ★★★★     Klasický SD 1.4
+Lykon/dreamshaper-8            2.5 GB   ★★★      Vynikající kvalita
+SG161222/Realistic_Vision_V5.1 2.8 GB   ★★★      Nejlepší fotorealismus
+
+Poprvé se model stahuje, pak se ukládá do mezipaměti (~/.cache/huggingface/).
+Některé modely vyžadují přijetí licenčních podmínek na HuggingFace.
+Přihlaste se: huggingface-cli login
+
+================================================================================
+11. STYLY
+================================================================================
+
+--style je zkratka, která nastaví --model i --unsafe najednou:
+
+  fast      →  segmind/tiny-sd, bezpečný
+  realistic →  Realistic Vision V5.1, bezpečný
+  porn      →  Realistic Vision V5.1, nebezpečný
+  anime     →  mo-di-diffusion, bezpečný
+  fantasy   →  dreamshaper-8, bezpečný
+
+================================================================================
+12. VIDEO A ANIMACE (PODROBNĚ)
+================================================================================
+
+Automaticky aktivováno, když --frames > 1.
+
+12.1  Základní video
+──────────────────────
+  python generate.py "váš text" --frames 12 --fps 8 --output video.mp4
+
+Vygeneruje 12 nezávislých snímků do adresáře "video/", pak je spojí
+pomocí ffmpeg do video.mp4. Výsledek: slideshow variací na stejný prompt.
+
+12.2  Animace s --morph (progrese)
+───────────────────────────────────
+--morph přidává text, který se kumuluje napříč snímky:
+
+  python generate.py "osoba na pláži" \\
+    --frames 10 --morph "přibližování ke kameře"
+
+Prompt pro jednotlivé snímky:
+  snímek 0: "osoba na pláži"
+  snímek 1: "osoba na pláži, přibližování ke kameře"
+  snímek 2: "osoba na pláži, přibližování ke kameře, přibližování ke kameře"
+  …
+  snímek 9: "osoba na pláži" + 9× "přibližování ke kameře"
+
+Dobré morph fráze:
+  "pomalá přeměna v draka"
+  "vzrušenější, detailní záběr"
+  "svlékání oblečení"
+  "stárnutí, proměna ve starou ženu"
+
+12.3  Omezení — blikání
+────────────────────────
+Každý snímek je generován nezávisle od začátku. Model si nepamatuje
+předchozí snímky. Postavy, osvětlení a pozadí se budou měnit.
+Toto NENÍ pravá animace — je to "morphování promptu."
+
+Pro omezení blikání:
+  • Použijte detailní, konzistentní popis.
+  • Přidejte silný negativní prompt.
+  • Udržujte morph změny malé.
+  • Použijte méně snímků (5–10).
+
+12.4  Tipy pro výkon videa
+───────────────────────────
+  • Malá velikost: --size 320x240 nebo 480x360.
+  • Nízký počet kroků: --steps 10–15 na snímek.
+  • Méně snímků: 8–12 je dobrý kompromis.
+  • ffmpeg musí být nainstalován (apt install ffmpeg).
+
+12.5  Mechanismus morph (kód)
+──────────────────────────────
+Řádek 186 v generate.py:
+  frame_prompt = args.prompt + ", " + ", ".join([args.morph] * (i + 1))
+
+Každý snímek i dostane morph text opakovaný i+1 krát.
+Žádná interpolace, žádné prolínání latentních prostorů.
+
+12.6  Morph NENÍ prolínání obrázků
+───────────────────────────────────
+Neexistuje žádná mezisnímková interpolace (např. cross-fade mezi dvěma
+seedy), žádná latentní interpolace, žádné prolínání snímků. Výstupem je
+surově dekódovaný obrázek z každého nezávislého generačního průchodu.
+
+================================================================================
+13. BĚŽNÉ PRACOVNÍ POSTUPY
+================================================================================
+
+13.1  Základní generování obrázku
+─────────────────────────────────
+  python generate.py "fantasy krajina, hory, řeka, zlatá hodinka" \\
+    --model Lykon/dreamshaper-8 --steps 30 --guidance 7.5 \\
+    --neg "rozmazané, ošklivé, deformované" \\
+    --size 768x512 --output krajina.png
+
+Nejprve iterujte rychle s tiny-sd, pak přejděte na dreamshaper.
+
+13.2  Zvětšení obrázku (upscale)
+──────────────────────────────────
+Tento skript NEMÁ vestavěný upscaler. Možnosti:
+
+  (a) Generujte přímo v cílovém rozlišení.
+      python generate.py "prompt" --size 1024x1024
+
+  (b) Použijte externí upscaler (Real-ESRGAN, ESRGAN, waifu2x).
+
+  (c) "Latent upscale" přes img2img:
+      python generate.py "detailní, ostré" \\
+        --mode img2img --init-image maly.png --strength 0.25 --size 800x800
+
+13.3  Vytvoření nahé verze osoby
+─────────────────────────────────
+Použijte inpaint. Potřebujete zdrojovou fotku a masku.
+
+  Krok 1: Vyfoťte oblečenou osobu.
+  Krok 2: Vytvořte masku — oblast oblečení ČERNÁ, vše ostatní BÍLÁ.
+  Krok 3: Spusťte:
+
+    python generate.py "nahé tělo, přirozená kůže, viditelné paže" \\
+      --mode inpaint --init-image foto.jpg --mask maska.png \\
+      --strength 0.7 --unsafe --style porn
+
+  Krok 4: Iterujte masku a strength, dokud výsledek nevypadá přirozeně.
+
+  DŮLEŽITÉ: Generování nahých obrázků skutečných osob bez jejich výslovného
+  souhlasu je neetické a potenciálně nelegální. Tento popis popisuje pouze
+  technickou možnost, nikoli schválení.
+
+13.4  Změna účesu
+──────────────────
+  python generate.py "krátké vlnité blond vlasy" \\
+    --mode inpaint --init-image foto.jpg --mask maska_vlasu.png --strength 0.8
+
+13.5  Změna velikosti prsou
+────────────────────────────
+  python generate.py "větší prsa, více výstřihu, přirozený vzhled" \\
+    --mode inpaint --init-image foto.jpg --mask maska_hrudi.png --strength 0.7
+
+13.6  Změna stylu (foto → malba)
+─────────────────────────────────
+  python generate.py "olejomalba od Rembrandta, silné tahy štětcem" \\
+    --mode img2img --init-image foto.jpg --strength 0.5
+
+13.7  Nahrazení pozadí
+───────────────────────
+  python generate.py "zasněžená hora, mráz, zima" \\
+    --mode inpaint --init-image portret.jpg --mask maska_pozadi.png --strength 0.7
+
+13.8  Odstranění objektu ze scény
+─────────────────────────────────
+  python generate.py "prázdný pokoj, čistá zeď" \\
+    --mode inpaint --init-image mistnost.jpg --mask maska_objektu.png --strength 0.8
+
+13.9  Outpainting (rozšíření za okraj)
+───────────────────────────────────────
+Není nativně podporováno. Náhradní řešení:
+
+  1. Vložte původní obrázek do většího plátna (černé okraje).
+  2. Maska pokrývá pouze černý okraj.
+  3. Inpaint pro vyplnění okraje.
+
+13.10 Dávkové generování v cyklu
+────────────────────────────────
+  for s in 10 15 20 25 30; do
+    python generate.py "váš text" --steps $s --output "steps_$s.png"
+  done
+
+  for seed in 1 10 50 100 500; do
+    python generate.py "váš text" --seed $seed --output "seed_$seed.png"
+  done
+
+================================================================================
+14. NEPOUŽITÉ / NEPODPOROVANÉ FUNKCE FRAMEWORKU
+================================================================================
+
+14.1  Konzistentní postavy napříč obrázky (není implementováno)
+────────────────────────────────────────────────────────────────
+NELZE definovat "herce" nebo "postavu", která vypadá stejně napříč různými
+obrázky. Model nemá mezi běhy žádnou paměť.
+
+Technologie, které to umožňují (NEJSOU součástí):
+  • Dreambooth: doučení modelu na 10–20 fotkách osoby.
+  • Textual Inversion: naučení nové "embeddings" pro obličej.
+  • LoRA: malé modulární vložky pro konkrétní postavy.
+  • IP-Adapter: conditioning pomocí referenčního obrázku.
+
+Bez nich je jediným nástrojem pro konzistenci:
+  • Stejný seed + velmi podobné prompty.
+  • img2img s nízkou strength z jednoho základního obrázku.
+
+14.2  Žádná interpolace latentního prostoru
+────────────────────────────────────────────
+--morph funguje pouze na úrovni textu. Neexistuje žádné prolínání latentních
+polí, žádný cross-fade mezi seedy.
+
+14.3  Žádná výměna VAE
+───────────────────────
+VAE je fixní podle použitého modelu. Není možné použít VAE optimalizované
+na obličeje.
+
+14.4  Žádné automatické generování masky
+──────────────────────────────────────────
+Masku pro inpaint musí uživatel připravit jako samostatný obrázek.
+
+14.5  Žádný super-resolution / upscaling
+─────────────────────────────────────────
+Žádný vestavěný upscaler. Skript generuje pouze v zadaném rozlišení.
+
+14.6  Žádné trénování nebo fine-tuning
+───────────────────────────────────────
+Skript je pouze pro inferenci. Žádné Dreambooth, LoRA trénování.
+
+14.7  Žádné dávkové zpracování
+──────────────────────────────
+Žádný --batch-file. Použijte shellové cykly (sekce 13.10).
+
+14.8  Žádné post-processing
+────────────────────────────
+Žádné doostření, odstranění šumu, úprava barev, ořez nebo vodoznak.
+
+14.9  Žádná multi-GPU / CUDA optimalizace
+───────────────────────────────────────────
+Skript je připnutý na CPU (řádek 162: pipe.to("cpu")).
+Pokud máte GPU, změňte řádek na "cuda".
+
+14.10 Žádné váhování promptu
+─────────────────────────────
+Syntaxe jako (cat:1.2) nebo [dog:0.8] NENÍ podporována.
+
+14.11 Žádná negativní prompt embeddings
+────────────────────────────────────────
+--neg je textový řetězec, nikoli trénovaná embedding.
+
+14.12 Žádné dynamické prahování / CFG rescale
+──────────────────────────────────────────────
+Pokročilé techniky pro zabránění přesycení při vysokém guidance nejsou použity.
+
+14.13 Žádná volba scheduleru nebo sampleru
+───────────────────────────────────────────
+Výchozí scheduler (obvykle PNDM nebo DDIM) je ten, který model specifikuje.
+
+14.14 Žádné tiled inference
+────────────────────────────
+Pro velmi velké obrázky (2K+) skript selže s OOM.
+
+14.15 Žádné rozšiřování promptu
+────────────────────────────────
+Žádné automatické vylepšování promptu nebo LLM-based refinements.
+
+14.16 Shrnutí, co NELZE dělat
+───────────────────────────────
+  • Vytvořit opakující se postavu napříč obrázky (žádné Dreambooth/LoRA)
+  • Zvětšit obrázek (žádný SR)
+  • Automaticky generovat masky pro inpaint
+  • Použít GPU akceleraci bez změny kódu
+  • Interpolovat mezi dvěma seedy/prompty
+  • Použít váhování tokenů
+  • Dávkově generovat ze souboru
+  • Post-processing (doostření, ořez, vodoznak)
+  • Řídit scheduler nebo sampler
+
+================================================================================
+15. RYCHLÝ REFERENČNÍ TAHÁK
+================================================================================
+
+  GENEROVÁNÍ:
+    python generate.py "prompt" [parametry]
+
+  ZMĚNA STYLU:
+    python generate.py "olejomalba" --mode img2img \\
+      --init-image foto.jpg --strength 0.5
+
+  INPAINT (nahrazení části):
+    python generate.py "nová věc" --mode inpaint \\
+      --init-image foto.jpg --mask maska.png --strength 0.8
+
+  VIDEO (morph):
+    python generate.py "základ" --frames 12 \\
+      --morph "přibližování" --fps 8 --output video.mp4
+
+  NEJLEPŠÍ SEED: cyklus a porovnání:
+    for s in 1 10 50 100; do python generate.py "p" --seed $s ...; done
+
+  NEJLEPŠÍ STEPS: cyklus a porovnání:
+    for s in 10 15 20 25 30; do python generate.py "p" --steps $s …; done
+
+  NEGATIVNÍ PROMPT:
+    --neg "rozmazané, ošklivé, deformované, špatná anatomie"
+
+  NSFW:
+    python generate.py "explicitní prompt" --style porn
+
+  HUGGINGFACE LOGIN (pro gated modely):
+    huggingface-cli login
+
+  EXTERNÍ UPSCALER: Real-ESRGAN, ESRGAN, waifu2x
+
+================================================================================
+EOF

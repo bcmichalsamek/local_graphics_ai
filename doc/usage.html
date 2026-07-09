@@ -1,0 +1,690 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Usage</title><style>body{font-family:monospace;max-width:960px;margin:40px auto;padding:0 20px;line-height:1.6;font-size:14px}hr{border:none;border-top:2px solid #333;margin:30px 0}p{margin:4px 0}h2{color:#2c5f8a;margin-top:30px}h3{color:#444;margin-top:20px}</style></head><body>
+<h1>Usage</h1>
+<hr>
+<p>LOCAL GRAPHICS AI — COMPLETE USAGE DOCUMENTATION</p>
+<hr>
+<br>
+<p>Author: tony</p>
+<p>Date:   2026-07-09</p>
+<br>
+<p>This covers every aspect of using the local_graphics_ai tool (generate.py),</p>
+<p>from basic image generation through advanced workflows, animation, and the</p>
+<p>limitations of what the framework can and cannot do.</p>
+<br>
+<hr>
+<p>1.  WHAT THIS IS</p>
+<hr>
+<br>
+<p>A single-file Python script that runs Stable Diffusion entirely on CPU.</p>
+<p>No GPU needed. Uses diffusers + torch + Pillow.</p>
+<br>
+<p>python generate.py &quot;your prompt&quot; [options]</p>
+<br>
+<hr>
+<p>2.  MODES</p>
+<hr>
+<br>
+<p>There are three pipeline modes, selected via --mode.</p>
+<br>
+<p>2.1  generate (default) — Text-to-Image</p>
+<p>────────────────────────────────────────</p>
+<p>Creates an image from pure text. No input image required. The model starts</p>
+<p>from random noise and iteratively removes it to reveal your picture.</p>
+<br>
+<p>python generate.py &quot;a cat wearing a hat, photorealistic&quot;</p>
+<br>
+<p>2.2  img2img — Image-to-Image</p>
+<p>──────────────────────────────</p>
+<p>Takes an existing image and generates a new variation of it, guided by your</p>
+<p>prompt. The --strength parameter controls how much the output differs from</p>
+<p>the input (0.0 = no change, 1.0 = completely new image).</p>
+<br>
+<p>python generate.py &quot;make it look like an oil painting&quot; \\</p>
+<p>--mode img2img --init-image photo.jpg --strength 0.6</p>
+<br>
+<p>Typical strength values:</p>
+<p>0.1–0.3   subtle tweaks (color grading, minor touch-ups)</p>
+<p>0.4–0.6   moderate (style transfer, texture changes)</p>
+<p>0.7–0.9   major (object replacement, big transformations)</p>
+<p>1.0       effectively new image</p>
+<br>
+<p>2.3  inpaint — Inpainting</p>
+<p>──────────────────────────</p>
+<p>Repaints only a masked region of an input image. Everything outside the mask</p>
+<p>is preserved exactly.</p>
+<br>
+<p>python generate.py &quot;a red sports car&quot; \\</p>
+<p>--mode inpaint --init-image scene.jpg --mask mask.png</p>
+<br>
+<p>How the mask works:</p>
+<p>• WHITE pixels = KEEP (untouched)</p>
+<p>• BLACK pixels = REPLACE (regenerated from prompt)</p>
+<br>
+<p>You create the mask in any image editor (GIMP, Photoshop, etc.) as a</p>
+<p>black-and-white PNG at the same resolution as your init image.</p>
+<br>
+<p>Good inpainting tips:</p>
+<p>• Feather / blur the mask edges slightly for natural transitions.</p>
+<p>• Make the mask a bit larger than the object you want to replace.</p>
+<p>• Keep the surrounding area simple so the model has less to re-invent.</p>
+<br>
+<hr>
+<p>3.  COMPLETE OPTIONS REFERENCE</p>
+<hr>
+<br>
+<p>positional:</p>
+<p>prompt        Text description of what to generate.</p>
+<br>
+<p>--help        Show help and exit.</p>
+<br>
+<p>--mode        One of: generate, img2img, inpaint (default: generate)</p>
+<br>
+<p>--init-image  Path to input image (required for img2img and inpaint).</p>
+<br>
+<p>--mask        Path to mask image (required for inpaint only).</p>
+<br>
+<p>--strength    How much to transform (0–1, default 0.7). Only for img2img &amp; inpaint.</p>
+<br>
+<p>--style       Preset that sets --model + --unsafe.</p>
+<p>Choices:</p>
+<p>fast       segmind/tiny-sd (default, decent)</p>
+<p>realistic  Realistic Vision V5.1 (photorealistic, safe)</p>
+<p>porn       Realistic Vision V5.1 (unsafe enabled)</p>
+<p>anime      nitrosocke/mo-di-diffusion</p>
+<p>fantasy    Lykon/dreamshaper-8</p>
+<br>
+<p>--output      Output filename  (default: output.png)</p>
+<p>In video mode the extension sets the container (.mp4).</p>
+<br>
+<p>--model       HuggingFace model ID  (default: segmind/tiny-sd)</p>
+<br>
+<p>--steps       Denoising steps (default: 25, useful range: 10–50).</p>
+<br>
+<p>--guidance    Guidance scale (default: 7.0, range: 1–15).</p>
+<p>Higher = stricter prompt adherence; lower = more creative.</p>
+<br>
+<p>--neg         Negative prompt. What you do NOT want in the image.</p>
+<p>Example: --neg &quot;blurry, ugly, deformed, low quality&quot;</p>
+<br>
+<p>--size        WxH format e.g. 768x512, or a single number for square.</p>
+<p>Overrides --width and --height.</p>
+<br>
+<p>--width       Width in pixels  (default: 512)</p>
+<br>
+<p>--height      Height in pixels (default: 512)</p>
+<br>
+<p>--seed        Integer seed for reproducibility (see section 7).</p>
+<br>
+<p>--unsafe      Disable the NSFW safety checker. Required for explicit content.</p>
+<br>
+<p>--frames      Number of frames (default: 1). &gt;1 enables video mode.</p>
+<br>
+<p>--morph       Text appended each frame to create progression/animation.</p>
+<br>
+<p>--fps         Frames per second for output video (default: 8).</p>
+<br>
+<hr>
+<p>4.  HOW TO WRITE GOOD PROMPTS</p>
+<hr>
+<br>
+<p>Think of the prompt as a description you&#x27;d give a human artist who has never</p>
+<p>seen the subject. Include subject, action, setting, lighting, style.</p>
+<br>
+<p>&quot;A young woman standing on a beach at sunset, wearing a red dress,</p>
+<p>photorealistic, detailed face, soft lighting, shallow depth of field&quot;</p>
+<br>
+<p>Powerful descriptor categories:</p>
+<p>Photography:  photorealistic, hyperrealistic, cinematic, 8k, HDR</p>
+<p>Lighting:     golden hour, volumetric lighting, soft light, dramatic</p>
+<p>Detail:       highly detailed, sharp focus, intricate, fine texture</p>
+<p>Negative:     blurry, ugly, deformed, bad anatomy, watermark</p>
+<br>
+<p>Prompt myths:</p>
+<p>• Shorter is NOT better — be descriptive, but avoid fluff.</p>
+<p>• Repeating a keyword can reinforce it.</p>
+<p>• Commas just separate tokens; they are not magic.</p>
+<br>
+<hr>
+<p>5.  --STEPS IN DEPTH</p>
+<hr>
+<br>
+<p>Each &quot;step&quot; is one iteration of the denoising process. The model starts from</p>
+<p>pure noise and progressively refines it toward your prompt.</p>
+<br>
+<p>Steps   Quality                         Speed</p>
+<p>─────   ───────                         ─────</p>
+<p>10–14   Under-cooked but recognizable    Very fast</p>
+<p>15–25   Sweet spot for most models       Fast</p>
+<p>26–35   Slight improvement              Moderate</p>
+<p>36–50   Marginal gains, diminishing      Slow</p>
+<p>&gt;50     Usually wasted or harmful        Impractical</p>
+<br>
+<p>Real-world timing per step (CPU):</p>
+<p>segmind/tiny-sd         ~2 sec/step</p>
+<p>dreamshaper-8           ~4 sec/step</p>
+<p>Realistic Vision V5.1   ~5 sec/step</p>
+<br>
+<p>So 25 steps × tiny-sd ≈ 50 sec, 25 steps × dreamshaper ≈ 100 sec.</p>
+<br>
+<p>Use low steps (10–15) for quick iteration / testing ideas.</p>
+<p>Use moderate steps (25–30) for the final render.</p>
+<p>Never go above 40–50 — quality plateaus or even degrades (oversmoothing).</p>
+<br>
+<p>The history scripts (hist01.sh) show the developer looping steps:</p>
+<br>
+<p>for s in 10 15 20 25 30 35 40 45 50; do</p>
+<p>python generate.py &quot;some prompt&quot; --steps $s ...</p>
+<p>done</p>
+<br>
+<p>Compare the outputs to find YOUR model&#x27;s sweet spot.</p>
+<br>
+<hr>
+<p>6.  --GUIDANCE IN DEPTH</p>
+<hr>
+<br>
+<p>Guidance scale controls how hard the model tries to match your prompt.</p>
+<br>
+<p>Value   Behavior</p>
+<p>─────   ────────</p>
+<p>1–3     Very loose, creative, may ignore prompt</p>
+<p>5–7     Balanced (default 7.0)</p>
+<p>8–10    Strong adherence, may oversaturate</p>
+<p>&gt;10     Strict but can cause artifacts</p>
+<br>
+<p>Interaction with --steps:</p>
+<p>At low steps, use slightly higher guidance to make the prompt &quot;stick.&quot;</p>
+<p>At high steps, lower guidance helps avoid unnatural/plastic results.</p>
+<br>
+<p>Signs of too-high guidance: oversaturated, uncanny faces, edge artifacts.</p>
+<p>Signs of too-low guidance: prompt elements missing, blurry, generic.</p>
+<br>
+<hr>
+<p>7.  --SEED — REPRODUCIBILITY</p>
+<hr>
+<br>
+<p>7.1  What --seed IS</p>
+<p>────────────────────</p>
+<p>A seed initializes the random-number generator that creates the starting noise.</p>
+<p>Same seed + same prompt + same model + same steps + same guidance + same size</p>
+<p>= exactly the same output image (bit-for-bit identical).</p>
+<br>
+<p>python generate.py &quot;cat&quot; --seed 42 --output a.png</p>
+<p>python generate.py &quot;cat&quot; --seed 42 --output b.png</p>
+<p># a.png and b.png are identical</p>
+<br>
+<p>7.2  What --seed DOES and DOES NOT guarantee</p>
+<p>─────────────────────────────────────────────</p>
+<p>✓  Same image across repeat runs with identical parameters.</p>
+<p>✓  Similar composition across similar prompts (same seed ≈ same layout).</p>
+<p>✗  Same image across different models.</p>
+<p>✗  Same image with different step counts.</p>
+<p>✗  Same image with different guidance values.</p>
+<p>✗  Same person/character — seed determines noise layout, not identity.</p>
+<p>✗  Reproducibility across software versions (diffusers update changes it).</p>
+<br>
+<p>7.3  How to find a good seed</p>
+<p>─────────────────────────────</p>
+<p>Loop through seeds and pick the best composition:</p>
+<br>
+<p>for s in 1 5 10 25 50 100 250 500 1000; do</p>
+<p>python generate.py &quot;your prompt&quot; --seed $s --output &quot;seed_$s.png&quot;</p>
+<p>done</p>
+<br>
+<p>7.4  Seed in video mode</p>
+<p>────────────────────────</p>
+<p>With --frames &gt; 1, each frame gets seed = base_seed + frame_index.</p>
+<p>So frame 0 = seed, frame 1 = seed+1, frame 2 = seed+2, etc.</p>
+<p>Without --seed, every frame is fully random (no guaranteed progression).</p>
+<br>
+<hr>
+<p>8.  NEGATIVE PROMPTS</p>
+<hr>
+<br>
+<p>--neg tells the model what to AVOID:</p>
+<br>
+<p>python generate.py &quot;portrait&quot; --neg &quot;glasses, beard, hat, blurry, ugly&quot;</p>
+<br>
+<p>Common negative prompt ingredients:</p>
+<p>Quality:      blurry, ugly, deformed, low quality, pixelated, low-res</p>
+<p>Anatomy:      extra limbs, bad anatomy, disfigured, malformed, cloned face</p>
+<p>Image issues: watermark, text, signature, logo, border, frame</p>
+<p>Style:        amateur, poorly drawn, grainy, noisy, 3d render, cartoon</p>
+<br>
+<p>Keep negatives short (3–10 words). They consume the same token budget as the</p>
+<p>positive prompt (75 tokens max for SD 1.x).</p>
+<br>
+<hr>
+<p>9.  SIZES AND ASPECT RATIOS</p>
+<hr>
+<br>
+<p>Set size via --size WxH (e.g. 768x512) or --width + --height.</p>
+<br>
+<p>Ratio  Dimensions  Use case</p>
+<p>─────  ──────────  ────────</p>
+<p>1:1    512×512     General, icons, avatars (default)</p>
+<p>3:2    768×512     Landscapes</p>
+<p>2:3    512×768     Portraits</p>
+<p>16:9   682×384     Widescreen</p>
+<p>4:3    680×510     Classic photo</p>
+<br>
+<p>All SD 1.x models were trained primarily on 512×512. Non-square sizes may</p>
+<p>produce repeated subjects or weird backgrounds. Keep both dimensions ≤ 1024.</p>
+<br>
+<p>For video generation, use smaller sizes (320×240, 480×360) to keep render</p>
+<p>times manageable. 20 frames at 640×480 is significantly slower than 10 frames</p>
+<p>at 512×512.</p>
+<br>
+<hr>
+<p>10. MODELS</p>
+<hr>
+<br>
+<p>Model                          Size    Speed   Notes</p>
+<p>─────────────────────────────  ──────  ──────  ─────────────────────────</p>
+<p>segmind/tiny-sd                1.7 GB  ★★★★★   Default, fast, decent</p>
+<p>nitrosocke/mo-di-diffusion     1.5 GB  ★★★★    Anime/manga style</p>
+<p>CompVis/stable-diffusion-v1-4  1.8 GB  ★★★★    Classic SD 1.4</p>
+<p>Lykon/dreamshaper-8            2.5 GB  ★★★     Excellent quality</p>
+<p>SG161222/Realistic_Vision_V5.1 2.8 GB  ★★★     Photorealistic best</p>
+<br>
+<p>A model caches after first download (~/.cache/huggingface/hub/).</p>
+<p>Any SD 1.x model from HuggingFace should work — just pass the full ID.</p>
+<p>Some models require you to accept terms on HuggingFace before downloading.</p>
+<p>Log in with: huggingface-cli login</p>
+<br>
+<hr>
+<p>11. STYLES</p>
+<hr>
+<br>
+<p>--style is a convenience shortcut that sets both --model and --unsafe:</p>
+<br>
+<p>fast      →  segmind/tiny-sd, safe</p>
+<p>realistic →  Realistic Vision V5.1, safe</p>
+<p>porn      →  Realistic Vision V5.1, unsafe</p>
+<p>anime     →  mo-di-diffusion, safe</p>
+<p>fantasy   →  dreamshaper-8, safe</p>
+<br>
+<p>python generate.py &quot;naked woman&quot; --style porn</p>
+<p># equivalent to:</p>
+<p>python generate.py &quot;naked woman&quot; --model SG161222/Realistic_Vision_V5.1_noVAE --unsafe</p>
+<br>
+<hr>
+<p>12. VIDEO &amp; ANIMATION GENERATION (DETAILED)</p>
+<hr>
+<br>
+<p>Activated automatically when --frames &gt; 1.</p>
+<br>
+<p>12.1  Basic video</p>
+<p>──────────────────</p>
+<p>python generate.py &quot;your prompt&quot; --frames 12 --fps 8 --output anim.mp4</p>
+<br>
+<p>This generates 12 independent frames (frame_0000.png … frame_0011.png) into</p>
+<p>a directory named &quot;anim/&quot;, then uses ffmpeg to stitch them into anim.mp4.</p>
+<br>
+<p>Result: a slideshow of variations on the same prompt. No motion, just</p>
+<p>different random seeds for each frame.</p>
+<br>
+<p>12.2  Animation with --morph (progression)</p>
+<p>──────────────────────────────────────────</p>
+<p>--morph adds text that accumulates across frames:</p>
+<br>
+<p>python generate.py &quot;person on the beach&quot; \\</p>
+<p>--frames 10 --morph &quot;getting closer to camera&quot;</p>
+<br>
+<p>Frame prompts become:</p>
+<p>frame 0: &quot;person on the beach&quot;</p>
+<p>frame 1: &quot;person on the beach, getting closer to camera&quot;</p>
+<p>frame 2: &quot;person on the beach, getting closer to camera, getting closer to camera&quot;</p>
+<p>…</p>
+<p>frame 9: &quot;person on the beach&quot; + 9× &quot;getting closer to camera&quot;</p>
+<br>
+<p>The repeated text pushes the model further in that direction each frame,</p>
+<p>creating a visual progression.</p>
+<br>
+<p>Good morph phrases:</p>
+<p>&quot;moving breathing slightly&quot;</p>
+<p>&quot;slowly transforming into a dragon&quot;</p>
+<p>&quot;getting more excited, close up&quot;</p>
+<p>&quot;removing clothing, becoming naked&quot;</p>
+<p>&quot;turning into a wolf&quot;</p>
+<p>&quot;aging, turning into an old woman&quot;</p>
+<br>
+<p>12.3  Flicker limitation</p>
+<p>────────────────────────</p>
+<p>Each frame is generated independently from scratch. The model does NOT</p>
+<p>remember previous frames. Characters, lighting, and background will change</p>
+<p>unpredictably. This is NOT a true animation — it&#x27;s a &quot;prompt morph.&quot;</p>
+<br>
+<p>To reduce flicker:</p>
+<p>• Use a detailed, consistent description.</p>
+<p>• Add a strong negative prompt.</p>
+<p>• Keep morph changes small.</p>
+<p>• Use smaller frame counts (5–10).</p>
+<br>
+<p>12.4  Performance tips for video</p>
+<p>────────────────────────────────</p>
+<p>• Small size: use --size 320x240 or 480x360.</p>
+<p>• Low steps: --steps 10–15 per frame.</p>
+<p>• Fewer frames: 8–12 is a good balance.</p>
+<p>• ffmpeg must be installed (apt install ffmpeg).</p>
+<br>
+<p>12.5  The morph mechanism (code)</p>
+<p>────────────────────────────────</p>
+<p>Line 186 of generate.py:</p>
+<p>frame_prompt = args.prompt + &quot;, &quot; + &quot;, &quot;.join([args.morph] * (i + 1))</p>
+<br>
+<p>Each frame i gets the morph text repeated i+1 times. This is a simple string</p>
+<p>concatenation — there is no interpolation, no latent blending, no cross-fade.</p>
+<br>
+<p>12.6  Morph is NOT image morphing</p>
+<p>─────────────────────────────────</p>
+<p>There is no image-level interpolation (e.g., cross-fading between two seeds),</p>
+<p>no latent-space interpolation, and no frame blending. The output is the raw</p>
+<p>decoded image from each independent generation pass.</p>
+<br>
+<hr>
+<p>13. COMMON WORKFLOWS</p>
+<hr>
+<br>
+<p>13.1  Basic image generation</p>
+<p>────────────────────────────</p>
+<p>python generate.py &quot;fantasy landscape, mountains, river, golden hour&quot; \\</p>
+<p>--model Lykon/dreamshaper-8 --steps 30 --guidance 7.5 \\</p>
+<p>--neg &quot;blurry, ugly, deformed, low quality&quot; \\</p>
+<p>--size 768x512 --output landscape.png</p>
+<br>
+<p>Iterate quickly with tiny-sd first, then scale up to dreamshaper once the</p>
+<p>prompt is dialed in.</p>
+<br>
+<p>13.2  Upscaling (making an image larger)</p>
+<p>─────────────────────────────────────────</p>
+<p>This script has NO built-in upscaler. Options:</p>
+<br>
+<p>(a) Generate directly at the desired size.</p>
+<p>python generate.py &quot;prompt&quot; --size 1024x1024</p>
+<br>
+<p>(b) Use an external upscaler (Real-ESRGAN, ESRGAN, waifu2x).</p>
+<p>These are separate tools; pipe your output image through them.</p>
+<br>
+<p>(c) &quot;Latent upscaling&quot; via img2img:</p>
+<p>python generate.py &quot;detailed, sharp&quot; \\</p>
+<p>--mode img2img --init-image small.png --strength 0.25 --size 800x800</p>
+<br>
+<p>Low strength preserves the original, high strength invents detail.</p>
+<br>
+<p>(d) True super-resolution requires a dedicated model — not included here.</p>
+<br>
+<p>13.3  Creating a naked version of a person</p>
+<p>───────────────────────────────────────────</p>
+<p>Uses inpainting. You need a source photo and a mask.</p>
+<br>
+<p>Step 1: Take a photo of a clothed person.</p>
+<p>Step 2: Create a mask where the clothing area is BLACK, everything else WHITE.</p>
+<p>Step 3: Run:</p>
+<br>
+<p>python generate.py &quot;naked body, natural skin, arms visible&quot; \\</p>
+<p>--mode inpaint --init-image photo.jpg --mask mask.png \\</p>
+<p>--strength 0.7 --unsafe --style porn</p>
+<br>
+<p>Step 4: Iterate the mask and strength until the result looks natural.</p>
+<br>
+<p>Tips:</p>
+<p>• The tighter the mask around the clothing, the better the body shape</p>
+<p>matches the real person.</p>
+<p>• Use medium strength (0.6–0.8) so the model fills in plausible skin</p>
+<p>but doesn&#x27;t hallucinate extra limbs.</p>
+<p>• Keep the background simple in the original photo.</p>
+<p>• Start with --steps 15 for fast iteration, finalize at --steps 30.</p>
+<br>
+<p>IMPORTANT: Generating nude images of real people without their explicit</p>
+<p>consent is unethical and potentially illegal. This documentation describes</p>
+<p>technical capability, not endorsement.</p>
+<br>
+<p>13.4  Modifying hair style</p>
+<p>───────────────────────────</p>
+<p>Step 1: Take a photo.</p>
+<p>Step 2: Create a mask covering the hair area (black = replace).</p>
+<p>Step 3: Run:</p>
+<br>
+<p>python generate.py &quot;short wavy blonde hair&quot; \\</p>
+<p>--mode inpaint --init-image photo.jpg --mask hair_mask.png --strength 0.8</p>
+<br>
+<p>13.5  Modifying breast size</p>
+<p>────────────────────────────</p>
+<p>Step 1: Photo of person in form-fitting clothing.</p>
+<p>Step 2: Mask covering the chest area.</p>
+<p>Step 3:</p>
+<br>
+<p>python generate.py &quot;larger breasts, more cleavage, natural looking&quot; \\</p>
+<p>--mode inpaint --init-image photo.jpg --mask chest_mask.png --strength 0.7</p>
+<br>
+<p>Or for smaller: --neg &quot;large breasts&quot; and prompt &quot;small breasts, flat chest&quot;</p>
+<br>
+<p>13.6  Style transfer (photo → painting)</p>
+<p>────────────────────────────────────────</p>
+<p>python generate.py &quot;oil painting by Rembrandt, thick impasto strokes&quot; \\</p>
+<p>--mode img2img --init-image photo.jpg --strength 0.5</p>
+<br>
+<p>Try different strengths (0.3–0.6) to balance content preservation vs. style.</p>
+<br>
+<p>13.7  Replacing the background</p>
+<p>───────────────────────────────</p>
+<p>Step 1: Mask that covers the subject in WHITE, background in BLACK.</p>
+<p>Step 2:</p>
+<br>
+<p>python generate.py &quot;snowy mountain, frost, winter&quot; \\</p>
+<p>--mode inpaint --init-image portrait.jpg --mask bg_mask.png --strength 0.7</p>
+<br>
+<p>13.8  Removing an object from a scene</p>
+<p>──────────────────────────────────────</p>
+<p>python generate.py &quot;empty room, clean wall&quot; \\</p>
+<p>--mode inpaint --init-image room.jpg --mask object_mask.png --strength 0.8</p>
+<br>
+<p>13.9  Outpainting (extending beyond borders)</p>
+<p>─────────────────────────────────────────────</p>
+<p>Not natively supported. Workaround:</p>
+<br>
+<p>Step 1: Place the original image in a larger canvas (black borders).</p>
+<p>Step 2: Mask covers only the black border.</p>
+<p>Step 3: Inpaint to fill the border with plausible continuation.</p>
+<br>
+<p>python generate.py &quot;continue the scenery harmoniously&quot; \\</p>
+<p>--mode inpaint --init-image expanded.jpg --mask border_mask.png --strength 0.8</p>
+<br>
+<p>13.10 Batch generation loop</p>
+<p>───────────────────────────</p>
+<p>for s in 10 15 20 25 30; do</p>
+<p>python generate.py &quot;your prompt&quot; --steps $s --output &quot;steps_$s.png&quot;</p>
+<p>done</p>
+<br>
+<p>for seed in 1 10 50 100 500; do</p>
+<p>python generate.py &quot;your prompt&quot; --seed $seed --output &quot;seed_$seed.png&quot;</p>
+<p>done</p>
+<br>
+<hr>
+<p>14. UNUSED / UNSUPPORTED FRAMEWORK FEATURES</p>
+<hr>
+<br>
+<p>This section documents Stable Diffusion features that are NOT implemented in</p>
+<p>this script but exist in the broader ecosystem.</p>
+<br>
+<p>14.1  Consistent actors across images (no built-in)</p>
+<p>────────────────────────────────────────────────────</p>
+<p>You CANNOT define an &quot;actor&quot; or &quot;character&quot; that looks the same across</p>
+<p>different images. The model has no memory between runs.</p>
+<br>
+<p>Technologies that enable this (NOT included):</p>
+<p>• Dreambooth: fine-tune the model on 10–20 photos of a person, then invoke</p>
+<p>them with a unique token. Requires training (GPU recommended).</p>
+<p>• Textual Inversion: learn a new embedding (a &quot;word&quot;) for a face. Lighter</p>
+<p>than Dreambooth but less powerful.</p>
+<p>• LoRA: Low-Rank Adaptation. Small plug-in modules for specific characters</p>
+<p>or styles. Very popular in the SD community.</p>
+<p>• IP-Adapter: image prompt conditioning (keep a face consistent via a</p>
+<p>reference image).</p>
+<br>
+<p>Without these, the only tool for consistency is:</p>
+<p>• Use the same seed + very similar prompts — the composition will be</p>
+<p>similar but the model may still change facial features.</p>
+<p>• Use img2img with low strength from a base image.</p>
+<br>
+<p>14.2  No latent-space interpolation</p>
+<p>────────────────────────────────────</p>
+<p>The --morph feature works only on the text level. There is no blending of</p>
+<p>latent noise arrays, no cross-fading between seeds, no decoding of</p>
+<p>interpolated latents. True latent morphing would look like:</p>
+<br>
+<p>noise1 = random(seed=10)</p>
+<p>noise2 = random(seed=100)</p>
+<p>for t in 0.0, 0.1, 0.2, …, 1.0:</p>
+<p>current = noise1 × (1−t) + noise2 × t</p>
+<p>image = decode(current)</p>
+<br>
+<p>This is NOT implemented.</p>
+<br>
+<p>14.3  No VAE swapping</p>
+<p>─────────────────────</p>
+<p>The VAE (Variational Autoencoder) that decodes latents into pixels is fixed</p>
+<p>to whichever model you load. Swapping to a face-optimized VAE can improve</p>
+<p>quality but is not exposed as an option.</p>
+<br>
+<p>14.4  No automated mask generation</p>
+<p>───────────────────────────────────</p>
+<p>The mask for inpainting must be a separate image file prepared by the user.</p>
+<p>No text-to-mask or object-detection-to-mask feature exists.</p>
+<br>
+<p>14.5  No super-resolution / upscaling</p>
+<p>──────────────────────────────────────</p>
+<p>As noted in 13.2, there is no built-in upscaler. The script only generates at</p>
+<p>whatever resolution you specify; it cannot increase the resolution of an</p>
+<p>existing image.</p>
+<br>
+<p>14.6  No training or fine-tuning</p>
+<p>─────────────────────────────────</p>
+<p>The script is inference-only. No Dreambooth, LoRA training, or any other</p>
+<p>model adaptation is included.</p>
+<br>
+<p>14.7  No batch processing</p>
+<p>─────────────────────────</p>
+<p>No --batch-file or --prompts-from-file option. Use shell loops (section 13.10).</p>
+<br>
+<p>14.8  No post-processing</p>
+<p>────────────────────────</p>
+<p>No built-in denoising, sharpening, color grading, cropping, or watermarking.</p>
+<p>Save and process externally.</p>
+<br>
+<p>14.9  No multi-GPU / CUDA optimization</p>
+<p>───────────────────────────────────────</p>
+<p>The script is pinned to CPU (line 162: pipe.to(&quot;cpu&quot;)).</p>
+<p>If you have a GPU, modify that line to &quot;cuda&quot; and add dtype=torch.float16.</p>
+<br>
+<p>14.10 No prompt weighting</p>
+<p>─────────────────────────</p>
+<p>Syntax like (cat:1.2) or [dog:0.8] is NOT supported. Every token has equal</p>
+<p>weight in the prompt.</p>
+<br>
+<p>14.11 No negative prompt embedding</p>
+<p>──────────────────────────────────</p>
+<p>--neg is a text string passed to the model&#x27;s standard negative prompt</p>
+<p>parameter. It is not a trained embedding or a &quot;skip&quot; vector.</p>
+<br>
+<p>14.12 No dynamic thresholding / CFG rescale</p>
+<p>───────────────────────────────────────────</p>
+<p>Advanced techniques to prevent oversaturation at high guidance are not used.</p>
+<br>
+<p>14.13 No control over scheduler or sampler</p>
+<p>───────────────────────────────────────────</p>
+<p>The default scheduler (usually PNDM or DDIM) is whatever the model specifies.</p>
+<p>No --scheduler flag.</p>
+<br>
+<p>14.14 No tiled inference</p>
+<p>─────────────────────────</p>
+<p>For very large images (e.g., 2K+ resolution) the script will OOM. Tiled</p>
+<p>inference (processing the image in overlapping patches) is not implemented.</p>
+<br>
+<p>14.15 No prompt expansion</p>
+<p>──────────────────────────</p>
+<p>No automatic prompt improvement, synonym expansion, or LLM-based refinement.</p>
+<br>
+<p>14.16 Summary of what you CAN&#x27;T do</p>
+<p>───────────────────────────────────</p>
+<p>• Create a recurring character across images (no Dreambooth/LoRA)</p>
+<p>• Upscale an image (no SR)</p>
+<p>• Automatically generate inpainting masks</p>
+<p>• Use GPU acceleration without code changes</p>
+<p>• Interpolate between two seeds/prompts</p>
+<p>• Use prompt weighting (token:weight syntax)</p>
+<p>• Batch-generate from a file</p>
+<p>• Post-process (denoise, crop, watermark)</p>
+<p>• Control the noise scheduler or sampler</p>
+<br>
+<hr>
+<p>15. TIPS &amp; TRICKS</p>
+<hr>
+<br>
+<p>• Always use a negative prompt — it&#x27;s the cheapest quality boost.</p>
+<p>• Find the best seed before you find the best prompt.</p>
+<p>• For NSFW: use --style porn (sets model + unsafe in one flag).</p>
+<p>• Rerolling with different seeds costs nothing — loop through 10 seeds.</p>
+<p>• Keep a history file of commands that produced good images.</p>
+<p>• For animation: small size + low steps + low frames = fast iteration.</p>
+<p>• The same prompt at 512×512 may look different at 768×768 — test.</p>
+<p>• If faces are weird, lower guidance or increase steps.</p>
+<p>• If colors are washed out, increase guidance or add &quot;vibrant&quot; to prompt.</p>
+<p>• ffmpeg failing? Install it: apt install ffmpeg (Debian/Ubuntu).</p>
+<br>
+<hr>
+<p>16. QUICK-REFERENCE CHEAT SHEET</p>
+<hr>
+<br>
+<p>┌─────────────────────────────────────────────────────────────────────┐</p>
+<p>│  GENERATE:                                                          │</p>
+<p>│    python generate.py &quot;prompt&quot; [options]                            │</p>
+<p>│                                                                     │</p>
+<p>│  STYLE TRANSFER:                                                    │</p>
+<p>│    python generate.py &quot;oil painting&quot; --mode img2img                 │</p>
+<p>│      --init-image photo.jpg --strength 0.5                          │</p>
+<p>│                                                                     │</p>
+<p>│  INPAINT (replace part):                                            │</p>
+<p>│    python generate.py &quot;new thing&quot; --mode inpaint                    │</p>
+<p>│      --init-image photo.jpg --mask mask.png --strength 0.8          │</p>
+<p>│                                                                     │</p>
+<p>│  VIDEO (morph):                                                     │</p>
+<p>│    python generate.py &quot;base prompt&quot; --frames 12                     │</p>
+<p>│      --morph &quot;getting closer&quot; --fps 8 --output video.mp4            │</p>
+<p>│                                                                     │</p>
+<p>│  BEST SEED: loop and compare:                                       │</p>
+<p>│    for s in 1 10 50 100; do python generate.py &quot;p&quot; --seed $s ...    │</p>
+<p>│                                                                     │</p>
+<p>│  BEST STEPS: loop and compare:                                      │</p>
+<p>│    for s in 10 15 20 25 30; do python generate.py &quot;p&quot; --steps $s … │</p>
+<p>│                                                                     │</p>
+<p>│  NEGATIVE PROMPT:                                                   │</p>
+<p>│    --neg &quot;blurry, ugly, deformed, bad anatomy, low quality&quot;         │</p>
+<p>│                                                                     │</p>
+<p>│  NSFW:                                                              │</p>
+<p>│    python generate.py &quot;explicit prompt&quot; --style porn                │</p>
+<p>│                                                                     │</p>
+<p>│  HUGGINGFACE LOGIN (for gated models):                              │</p>
+<p>│    huggingface-cli login                                            │</p>
+<p>│                                                                     │</p>
+<p>│  EXTERNAL UPSCALER: Real-ESRGAN, ESRGAN, waifu2x                    │</p>
+<p>└─────────────────────────────────────────────────────────────────────┘</p>
+<br>
+<hr>
+<p>17. APPENDIX: KEY CODE LINES</p>
+<hr>
+<br>
+<p>All logic lives in a single 257-line file: generate.py</p>
+<br>
+<p>Parsing:         lines  9–15   (parse_size)</p>
+<p>Styles:          lines 17–23   (STYLES dict)</p>
+<p>Modes:           lines 84–86   (--mode argparse)</p>
+<p>Video/morph:     lines 176–211 (frames loop, morph string, ffmpeg)</p>
+<p>Seed in video:   line 182      (frame_seed = args.seed + i)</p>
+<p>Seed in single:  lines 213–215 (generator = manual_seed)</p>
+<p>Unsafe bypass:   line 165      (pipe.safety_checker = None)</p>
+<p>Pipeline init:   lines 155–160 (img2img / inpaint pipeline construction)</p>
+<br>
+<hr>
+<p>EOF</p>
+<br></body></html>
