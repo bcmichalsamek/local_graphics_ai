@@ -29,6 +29,9 @@ STYLES = {
     "anime":    {"model": "nitrosocke/mo-di-diffusion",           "unsafe": False, "desc": "Anime/manga style"},
     "fantasy":  {"model": "Lykon/dreamshaper-8",                  "unsafe": False, "desc": "Fantasy/artistic"},
     "fast":     {"model": "segmind/tiny-sd",                      "unsafe": False, "desc": "Fast, decent quality (default)"},
+    "big":      {"model": "stabilityai/stable-diffusion-xl-base-1.0", "unsafe": False, "desc": "SDXL high-res, dual CLIP, ~7GB"},
+    "big2":     {"model": "PixArt-alpha/PixArt-Sigma-XL-2-1024-MS", "unsafe": False, "desc": "PixArt-Sigma T5 120tok, ~6.5GB"},
+    "big3":     {"model": "kandinsky-community/kandinsky-3.1",       "unsafe": False, "desc": "Kandinsky 3.1 prior+decoder, ~7GB"},
 }
 
 STYLE_HELP = "\n".join(f"    {k:12s}  {v['desc']}" for k, v in STYLES.items())

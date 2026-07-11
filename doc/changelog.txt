@@ -9,6 +9,8 @@ Changelog
     Sana, LCM, Kandinsky and other model families now load automatically.
   - New --upscale N option: resizes output by Nx using Lanczos
     post-generation (e.g. --upscale 2).
+  - New --style presets: big (SDXL, ~7GB), big2 (PixArt-Sigma, ~6.5GB),
+    big3 (Kandinsky 3.1, ~7GB) for larger/higher-quality models.
   - New doc/model_types.txt (EN+CZ, txt+html): comprehensive reference
     of all 10 supported model families with RAM, speed, examples, and
     architectural notes.

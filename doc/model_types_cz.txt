@@ -5,6 +5,16 @@ Skript používá knihovnu diffusers (HuggingFace) a automaticky detekuje
 třídu pipeline z konfigurace modelu.  Všechny modely níže lze použít
 s přepínačem --model MODEL_ID.
 
+Vestavěné --style presety:
+  fast       segmind/tiny-sd                              (výchozí, ~1,7 GB)
+  realistic  SG161222/Realistic_Vision_V5.1_noVAE         (~2,8 GB)
+  anime      nitrosocke/mo-di-diffusion                   (~1,5 GB)
+  fantasy    Lykon/dreamshaper-8                          (~2,5 GB)
+  porn       SG161222/Realistic_Vision_V5.1_noVAE + unsafe (~2,8 GB)
+  big        stabilityai/stable-diffusion-xl-base-1.0     (~6,9 GB, SDXL)
+  big2       PixArt-alpha/PixArt-Sigma-XL-2-1024-MS       (~6,5 GB, PixArt-Sigma)
+  big3       kandinsky-community/kandinsky-3.1             (~7,0 GB, Kandinsky)
+
 Rychlý přehled:
   CPU-vhodné (rychlé):  SD 1.x, LCM, Sana, malé modely
   CPU-vhodné (pomalé):  SDXL, PixArt, Kandinsky

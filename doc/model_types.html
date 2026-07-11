@@ -1,8 +1,21 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>Model Types</title><style>body{font-family:monospace;max-width:960px;margin:40px auto;padding:0 20px;line-height:1.6;font-size:14px}hr{border:none;border-top:2px solid #333;margin:30px 0}p{margin:4px 0}h2{color:#2c5f8a;margin-top:30px}h3{color:#444;margin-top:20px}code{background:#eee;padding:1px 4px}</style></head><body>
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Model Types</title><style>body{font-family:monospace;max-width:960px;margin:40px auto;padding:0 20px;line-height:1.6;font-size:14px}hr{border:none;border-top:2px solid #333;margin:30px 0}p{margin:4px 0}h2{color:#2c5f8a;margin-top:30px}h3{color:#444;margin-top:20px}code{background:#eee;padding:1px 4px}table{border-collapse:collapse;margin:10px 0}td,th{border:1px solid #ccc;padding:4px 10px;text-align:left}th{background:#eee}</style></head><body>
 <h1>Model Types Supported by generate.py</h1>
 <hr>
 <p>The script uses diffusers (HuggingFace) and auto-detects the pipeline class</p>
 <p>from the model's config.  All models below are usable with <code>--model MODEL_ID</code>.</p>
+<br>
+<h2>Built-in <code>--style</code> presets</h2>
+<table>
+<tr><th>Style</th><th>Model</th><th>Size</th></tr>
+<tr><td><code>fast</code></td><td>segmind/tiny-sd</td><td>~1.7 GB (default)</td></tr>
+<tr><td><code>realistic</code></td><td>SG161222/Realistic_Vision_V5.1_noVAE</td><td>~2.8 GB</td></tr>
+<tr><td><code>anime</code></td><td>nitrosocke/mo-di-diffusion</td><td>~1.5 GB</td></tr>
+<tr><td><code>fantasy</code></td><td>Lykon/dreamshaper-8</td><td>~2.5 GB</td></tr>
+<tr><td><code>porn</code></td><td>SG161222/Realistic_Vision_V5.1_noVAE + unsafe</td><td>~2.8 GB</td></tr>
+<tr><td><code>big</code></td><td>stabilityai/stable-diffusion-xl-base-1.0 (SDXL)</td><td>~6.9 GB</td></tr>
+<tr><td><code>big2</code></td><td>PixArt-alpha/PixArt-Sigma-XL-2-1024-MS (PixArt-Sigma)</td><td>~6.5 GB</td></tr>
+<tr><td><code>big3</code></td><td>kandinsky-community/kandinsky-3.1 (Kandinsky)</td><td>~7.0 GB</td></tr>
+</table>
 <br>
 <h2>Quick reference</h2>
 <p>CPU-safe (fast):     SD 1.x, LCM, Sana, Tiny models</p>
