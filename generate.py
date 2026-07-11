@@ -36,7 +36,10 @@ STYLES = {
 
 STYLE_HELP = "\n".join(f"    {k:12s}  {v['desc']}" for k, v in STYLES.items())
 
-MODEL_FAMILIES = """Model families supported:
+MODEL_FAMILIES = """Use --lora PATH to load LoRA adapters (characters, styles, poses).
+Examples: --lora ntc-ai/SD-LoRA-test --lora-scale 0.8
+
+Model families supported:
   SD 1.x / 2.x   — CLIP 77tok, 2-5GB RAM, CPU-fast   [default, best for CPU]
   SDXL           — Dual CLIP ~154tok, 8-10GB RAM, CPU-slow
   SD 3.5 / 3     — T5+CLIP 256tok, 14+GB RAM, needs GPU
@@ -68,6 +71,8 @@ Examples:
   python generate.py "replace car with bike" --mode inpaint --init-image scene.jpg --mask mask.png
   python generate.py "detailed scene" --upscale 2
   python generate.py "fast result" --model SimianLuo/LCM_Dreamshaper_v7 --steps 4
+  python manage.py search lora "character"
+  python generate.py "portrait of a woman" --lora ntc-ai/SD-LoRA-test --lora-scale 0.7
 
 {MODEL_FAMILIES}
 All options:
@@ -113,6 +118,10 @@ parser.add_argument("--fps", type=int, default=8,
                     help="Frames per second for output video (default: 8)")
 parser.add_argument("--upscale", type=int, default=None,
                     help="Upscale output by Nx after generation (e.g. --upscale 2). Uses Lanczos.")
+parser.add_argument("--lora", type=str, default=None,
+                    help="LoRA adapter path or HF repo ID (e.g. ntc-ai/SD-LoRA-test, or local path)")
+parser.add_argument("--lora-scale", type=float, default=0.8,
+                    help="LoRA blend strength (0-1, default: 0.8)")
 args = parser.parse_args()
 
 if not args.prompt or args.help:
@@ -174,6 +183,15 @@ pipe = pipe.to("cpu")
 pipe.enable_attention_slicing()
 if args.unsafe and pipe_type == "StableDiffusionPipeline":
     pipe.safety_checker = None
+
+if args.lora:
+    try:
+        pipe.load_lora_weights(args.lora)
+        pipe.fuse_lora(lora_scale=args.lora_scale)
+        print(f"LoRA loaded: {args.lora} (scale={args.lora_scale})")
+    except Exception as e:
+        print(f"Error loading LoRA '{args.lora}': {e}")
+        print("  Use: python manage.py search lora <query>  to find LoRAs")
 
 init_image = None
 if args.init_image:

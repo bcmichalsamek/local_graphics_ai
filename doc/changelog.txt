@@ -2,6 +2,11 @@ Changelog
 =========
 
 0.0.3  (2026-07-11)
+  - New --lora PATH and --lora-scale FLOAT: load LoRA adapters (character
+    faces, art styles, poses) from HF or local safetensors files.
+  - New manage.py: search/install/uninstall/list/info/clean for model and
+    lora types (e.g. python manage.py search lora "character").
+    Works with HuggingFace hub for discovery and caching.
   - CLIP truncation warning: prompts exceeding 77 tokens now print a
     warning instead of silently being cut by diffusers.
   - Pipeline auto-detection: switched from StableDiffusionPipeline to
