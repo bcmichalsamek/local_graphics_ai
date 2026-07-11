@@ -1,0 +1,191 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Typy modelů</title><style>body{font-family:monospace;max-width:960px;margin:40px auto;padding:0 20px;line-height:1.6;font-size:14px}hr{border:none;border-top:2px solid #333;margin:30px 0}p{margin:4px 0}h2{color:#2c5f8a;margin-top:30px}h3{color:#444;margin-top:20px}code{background:#eee;padding:1px 4px}</style></head><body>
+<h1>Typy modelů podporované generate.py</h1>
+<hr>
+<p>Skript používá knihovnu diffusers (HuggingFace) a automaticky detekuje</p>
+<p>třídu pipeline z konfigurace modelu.  Všechny modely níže lze použít</p>
+<p>s přepínačem <code>--model MODEL_ID</code>.</p>
+<br>
+<h2>Rychlý přehled</h2>
+<p>CPU-vhodné (rychlé):  SD 1.x, LCM, Sana, malé modely</p>
+<p>CPU-vhodné (pomalé):  SDXL, PixArt, Kandinsky</p>
+<p>Vyžaduje GPU:         SD 3.5, Flux, AuraFlow, Lumina</p>
+<br>
+<hr>
+
+<h3>1. SD 1.x / 2.x  (Stable Diffusion 1.x a 2.x)</h3>
+<table>
+<tr><td>Pipeline</td><td>StableDiffusionPipeline</td></tr>
+<tr><td>Textový kodér</td><td>CLIP — max 77 tokenů</td></tr>
+<tr><td>Stažení</td><td>1,5–6 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~2–5 GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>20–120 s na obrázek (25 kroků, 512x512)</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>segmind/tiny-sd</code> — 1,7 GB, nejrychlejší, slušná kvalita (výchozí)</p>
+<p><code>CompVis/stable-diffusion-v1-4</code> — 1,8 GB, klasický SD 1.4</p>
+<p><code>nitrosocke/mo-di-diffusion</code> — 1,5 GB, anime/moderní umění</p>
+<p><code>runwayml/stable-diffusion-v1-5</code> — 2,1 GB, vylepšený v1.4</p>
+<p><code>Lykon/dreamshaper-8</code> — 2,5 GB, výborná kvalita a univerzální</p>
+<p><code>SG161222/Realistic_Vision_V5.1_noVAE</code> — 2,8 GB, fotorealistický</p>
+<p><code>dreamlike-art/dreamlike-photoreal-2.0</code> — 2,9 GB, realistické fotky</p>
+<p><code>andite/anything-v4.0</code> — 2,2 GB, anime</p>
+<p><code>prompthero/openjourney</code> — 1,9 GB, styl Midjourney</p>
+<p><code>wavymulder/Analog-Diffusion</code> — 2,1 GB, analogový filmový vzhled</p>
+<p><b>Poznámky:</b> Nejlepší pro CPU. Funguje s <code>--model</code>.</p>
+<p>Většina nevyžaduje autentizaci.</p>
+<p><b>Limit CLIP:</b> 77 tokenů — ořez je nyní hlášen varováním.</p>
+<br>
+
+<h3>2. SDXL  (Stable Diffusion XL)</h3>
+<table>
+<tr><td>Pipeline</td><td>StableDiffusionXLPipeline</td></tr>
+<tr><td>Textový kodér</td><td>Dual CLIP — 77 + 77 tokenů (~154 efektivně)</td></tr>
+<tr><td>Stažení</td><td>6–7 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~8–10 GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>60–300 s na obrázek (25 kroků, 1024x1024)</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>stabilityai/stable-diffusion-xl-base-1.0</code> — 6,9 GB, základní SDXL model</p>
+<p><code>stabilityai/stable-diffusion-xl-refiner-1.0</code> — 6,0 GB, refiner (volitelný 2. průchod)</p>
+<p><code>Lykon/dreamshaper-xl-1-0</code> — 7,0 GB, komunitní fine-tune</p>
+<p><b>Poznámky:</b> Vyšší kvalita, delší prompt.</p>
+<p>Náročné na CPU — potřebuje 10 GB+ volné RAM.</p>
+<p>Některé modely vyžadují HF přihlášení (<code>huggingface-cli login</code>).</p>
+<p><b>Limit CLIP:</b> duální 77 tokenů (lepší pro dlouhé prompty).</p>
+<br>
+
+<h3>3. SD 3.5 / 3  (Stable Diffusion 3 a 3.5)</h3>
+<table>
+<tr><td>Pipeline</td><td>StableDiffusion3Pipeline</td></tr>
+<tr><td>Textový kodér</td><td>T5 + CLIP — 256+ tokenů</td></tr>
+<tr><td>Stažení</td><td>10–16 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~14+ GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>Velmi pomalé — minuty na obrázek</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>stabilityai/stable-diffusion-3.5-medium</code> — 12 GB, nejlepší kvalita</p>
+<p><code>stabilityai/stable-diffusion-3-medium</code> — 10 GB, předchozí generace</p>
+<p><b>Poznámky:</b> Nepraktické na CPU bez 16 GB+ RAM.</p>
+<p>Nedoporučeno pro tento skript — potřebuje GPU.</p>
+<br>
+
+<h3>4. Flux</h3>
+<table>
+<tr><td>Pipeline</td><td>FluxPipeline (Flux.1), Flux2Pipeline (Flux.2)</td></tr>
+<tr><td>Textový kodér</td><td>T5 — 512 tokenů</td></tr>
+<tr><td>Stažení</td><td>12–25 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~16+ GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>Extrémně pomalé</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>black-forest-labs/FLUX.1-schnell</code> — 12 GB, rychlá verze</p>
+<p><code>black-forest-labs/FLUX.1-dev</code> — 24 GB, plná kvalita</p>
+<p><code>black-forest-labs/FLUX.1-pro</code> — pouze API</p>
+<p><b>Poznámky:</b> Nejmodernější kvalita. Nepraktické na CPU.</p>
+<p>Potřebuje GPU s 12+ GB VRAM.</p>
+<br>
+
+<h3>5. LCM  (Latent Consistency Model)</h3>
+<table>
+<tr><td>Pipeline</td><td>LatentConsistencyModelPipeline</td></tr>
+<tr><td>Textový kodér</td><td>CLIP — 77 tokenů</td></tr>
+<tr><td>Stažení</td><td>1,5–6 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~2–5 GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>5–15 s na obrázek (4 kroky, 512x512)</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>SimianLuo/LCM_Dreamshaper_v7</code> — 2,5 GB, dobrá kvalita</p>
+<p><code>latent-consistency/lcm-lora-sdv1-5</code> — LoRA (malý)</p>
+<p><b>Poznámky:</b> Velmi rychlá inference (4–8 kroků). Dobré pro CPU.</p>
+<p>Nižší kvalita než modely s plným počtem kroků.</p>
+<p>Použijte <code>--steps 4</code> až <code>--steps 8</code>.</p>
+<p><b>Limit CLIP:</b> 77 tokenů.</p>
+<br>
+
+<h3>6. PixArt-Σ / PixArt-α</h3>
+<table>
+<tr><td>Pipeline</td><td>PixArtSigmaPipeline / PixArtAlphaPipeline</td></tr>
+<tr><td>Textový kodér</td><td>T5 — 120 tokenů</td></tr>
+<tr><td>Stažení</td><td>5–7 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~6–8 GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>40–180 s na obrázek (20 kroků)</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>PixArt-alpha/PixArt-Sigma-XL-2-1024-MS</code> — 6,5 GB, Sigma verze</p>
+<p><code>PixArt-alpha/PixArt-alpha</code> — 4,5 GB, originál</p>
+<p><b>Poznámky:</b> Dobrý poměr kvalita/výkon.</p>
+<p>Funguje na CPU s 8 GB+ RAM.</p>
+<br>
+
+<h3>7. Kandinsky 2.2 / 3</h3>
+<table>
+<tr><td>Pipeline</td><td>KandinskyV22Pipeline / Kandinsky3Pipeline / KandinskyPipeline</td></tr>
+<tr><td>Textový kodér</td><td>Duální (CLIP + prior model)</td></tr>
+<tr><td>Stažení</td><td>4–8 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~6–10 GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>Střední</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>kandinsky-community/kandinsky-2-2-decoder</code> — 4,5 GB</p>
+<p><code>kandinsky-community/kandinsky-3.1</code> — 7,0 GB</p>
+<p><b>Poznámky:</b> Odlišná architektura (prior + dekodér).</p>
+<p>Prior model kóduje text, dekodér generuje obrázek.</p>
+<p>Složitější načítání — dvoufázová pipeline.</p>
+<br>
+
+<h3>8. Sana</h3>
+<table>
+<tr><td>Pipeline</td><td>SanaPipeline</td></tr>
+<tr><td>Textový kodér</td><td>Gemma (Google) — 8 000 tokenů!</td></tr>
+<tr><td>Stažení</td><td>2–4 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~4–6 GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>Rychlé — efektivní architektura (2025)</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>Efficient-Large-Model/Sana_600M_1024px</code> — 2,0 GB, 600M parametrů</p>
+<p><code>mit-han-lab/Sana-1600M-1024px</code> — 3,5 GB, 1600M parametrů</p>
+<p><b>Poznámky:</b> Podpora velmi dlouhých promptů (tokenizér Gemma).</p>
+<p>Efektivní na CPU. Nová architektura.</p>
+<p>Výborné pro popisné prompty.</p>
+<br>
+
+<h3>9. AuraFlow / Lumina / Lumina-Next</h3>
+<table>
+<tr><td>Pipeline</td><td>AuraFlowPipeline / LuminaPipeline / Lumina2Pipeline</td></tr>
+<tr><td>Textový kodér</td><td>T5 — 256+ tokenů</td></tr>
+<tr><td>Stažení</td><td>7–15 GB</td></tr>
+<tr><td>RAM za běhu</td><td>~10+ GB (CPU)</td></tr>
+<tr><td>Rychlost CPU</td><td>Pomalé</td></tr>
+</table>
+<p><b>Příklady:</b></p>
+<p><code>fal/AuraFlow-v0.3</code> — 7,5 GB, flow-based model</p>
+<p><code>Alpha-VLLM/Lumina-Next-T2I</code> — 12 GB, next-gen</p>
+<p><b>Poznámky:</b> Experimentální. Není optimalizováno pro CPU.</p>
+<br>
+
+<h3>10. Různé / Ostatní</h3>
+<p>Dále dostupné:</p>
+<p><code>StableDiffusionImageVariationPipeline</code> — obrázek → variace obrázku</p>
+<p><code>DeepFloyd IF (IFPipeline)</code> — T5, pixel-based</p>
+<p><code>Wuerstchen (WuerstchenPipeline)</code> — efektivní, 3 fáze</p>
+<p><code>Latent Diffusion (LDMPipeline)</code> — původní LDM</p>
+<p><code>Versatile Diffusion (VersatileDiffusionPipeline)</code></p>
+<p><code>UniDiffuser (UniDiffuserPipeline)</code></p>
+<p>Tyto jsou specializované nebo experimentální. Většina vyžaduje GPU.</p>
+<br>
+<hr>
+
+<h2>Automatická detekce modelu</h2>
+<p>Skript načítá pipeline pomocí:</p>
+<p><code>pipe = DiffusionPipeline.from_pretrained(model_id, ...)</code></p>
+<br>
+<p>diffusers přečte <code>model_index.json</code> v repozitáři modelu a</p>
+<p>automaticky vybere správnou třídu pipeline (SD 1.x, SDXL,</p>
+<p>SD 3.5, Flux, PixArt, atd.).  Není nutný manuální výběr pipeline.</p>
+<br>
+<p>Pro režimy img2img/inpaint je aktuálně podporováno pouze SD 1.x</p>
+<p>(přes StableDiffusionImg2ImgPipeline / StableDiffusionInpaintPipeline).</p>
+<br>
+<hr>
+<p><a href="model_types_cz.txt">Textová verze</a> | <a href="model_types.html">English</a></p>
+</body></html>

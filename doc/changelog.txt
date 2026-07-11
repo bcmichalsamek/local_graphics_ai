@@ -1,0 +1,27 @@
+Changelog
+=========
+
+0.0.3  (2026-07-11)
+  - CLIP truncation warning: prompts exceeding 77 tokens now print a
+    warning instead of silently being cut by diffusers.
+  - Pipeline auto-detection: switched from StableDiffusionPipeline to
+    DiffusionPipeline.from_pretrained() — SDXL, Flux, SD3, PixArt,
+    Sana, LCM, Kandinsky and other model families now load automatically.
+  - New --upscale N option: resizes output by Nx using Lanczos
+    post-generation (e.g. --upscale 2).
+  - New doc/model_types.txt (EN+CZ, txt+html): comprehensive reference
+    of all 10 supported model families with RAM, speed, examples, and
+    architectural notes.
+
+0.0.2  (2026-07-09)
+  - Added --mode img2img and --mode inpaint with StableDiffusionImg2Img-
+    Pipeline / StableDiffusionInpaintPipeline and from_pipe conversion.
+  - Comprehensive usage docs (EN+CZ, txt+html) and gallery_p01 output
+    archive.
+
+0.0.1  (2026-07-09)
+  - Initial release: text-to-image generation with SD 1.x.
+  - --style presets (porn, realistic, anime, fantasy, fast).
+  - --frames / --morph / --fps for video generation.
+  - --unsafe flag, --size / --width / --height, --seed, --neg.
+  - CPU-focused: segmind/tiny-sd as default model.

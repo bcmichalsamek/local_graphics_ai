@@ -3,8 +3,17 @@ import sys
 import os
 import re
 from PIL import Image
-from diffusers import StableDiffusionPipeline, StableDiffusionImg2ImgPipeline, StableDiffusionInpaintPipeline
+from diffusers import DiffusionPipeline, StableDiffusionImg2ImgPipeline, StableDiffusionInpaintPipeline
 import torch
+
+def truncate_for_clip(prompt, tokenizer, max_length=77):
+    tokens = tokenizer(prompt, truncation=False, return_tensors="pt")
+    n = tokens.input_ids.shape[1]
+    if n > max_length:
+        truncated = tokenizer.decode(tokens.input_ids[0, :max_length], skip_special_tokens=True)
+        print(f"  [truncated prompt from {n} to {max_length} CLIP tokens]")
+        return truncated
+    return prompt
 
 def parse_size(s):
     m = re.match(r'^(\d+)(?:x(\d+))?$', s)
@@ -24,33 +33,18 @@ STYLES = {
 
 STYLE_HELP = "\n".join(f"    {k:12s}  {v['desc']}" for k, v in STYLES.items())
 
-RECOMMENDED_MODELS = f"""
-Recommended models (best quality-to-speed for CPU):
+MODEL_FAMILIES = """Model families supported:
+  SD 1.x / 2.x   — CLIP 77tok, 2-5GB RAM, CPU-fast   [default, best for CPU]
+  SDXL           — Dual CLIP ~154tok, 8-10GB RAM, CPU-slow
+  SD 3.5 / 3     — T5+CLIP 256tok, 14+GB RAM, needs GPU
+  Flux           — T5 512tok, 16+GB RAM, needs GPU
+  LCM            — CLIP 77tok, 2-5GB RAM, CPU-fast (4-8 steps)
+  PixArt         — T5 120tok, 6-8GB RAM, CPU-moderate
+  Kandinsky      — CLIP+prior, 6-10GB RAM, CPU-moderate
+  Sana           — Gemma 8ktok!, 4-6GB RAM, CPU-fast  [long prompts!]
+See doc/model_types.txt for full details."""
 
-  Tiny / Fast (<2GB, <30s per image):
-    segmind/tiny-sd               -- 1.7GB, fastest, decent quality (default)
-    nitrosocke/mo-di-diffusion    -- modern art style, ~1.5GB
-    CompVis/stable-diffusion-v1-4 -- classic SD 1.4, ~1.8GB
-
-  Medium / Balanced (2-5GB, 30-90s):
-    Lykon/dreamshaper-8           -- excellent quality, versatile (~2.5GB)
-    Lykon/dreamshaper-7           -- previous version, still great
-    SG161222/Realistic_Vision_V5.1_noVAE  -- photorealistic, ~2.8GB
-
-  Tips:
-    --steps 20-30      Good default range
-    --guidance 7-9     Higher = prompt adherence, lower = creativity
-    --neg "blurry, ugly, deformed, low quality"  Improves output
-    --seed 42          Reproduce same image
-    --unsafe           Disable safety checker for unrestricted output
-    --size 768x512     Set dimensions (WxH); single number = square
-    --style porn       Quick preset: realistic NSFW (overrides --model/--unsafe)
-
-  Note: Some models (stable-diffusion-v1-5, SDXL, etc.) require accepting
-  terms on HuggingFace. Log in with: huggingface-cli login
-"""
-
-USAGE = f"""Generate images from text prompts using Stable Diffusion (CPU-friendly)
+USAGE = f"""Generate images from text prompts using Stable Diffusion / diffusion models
 
 Usage:
   python generate.py "your prompt" [options]
@@ -62,16 +56,17 @@ Modes:
 
 Examples:
   python generate.py "a cat wearing a hat"
-  python generate.py "fantasy landscape, mountains" --steps 30 --guidance 8
-  python generate.py "portrait of a woman" --model Lykon/dreamshaper-8 --neg "blurry, ugly"
+  python generate.py "fantasy landscape" --steps 30 --guidance 8
+  python generate.py "portrait" --model Lykon/dreamshaper-8 --neg "blurry, ugly"
   python generate.py "cyberpunk city" --size 768x512 --seed 42 --output city.png
-  python generate.py "portrait" --size 768 --model Lykon/dreamshaper-8
   python generate.py "naked woman" --style porn
   python generate.py "oil painting" --style fantasy
   python generate.py "make it oil painting" --mode img2img --init-image photo.jpg --strength 0.6
   python generate.py "replace car with bike" --mode inpaint --init-image scene.jpg --mask mask.png
+  python generate.py "detailed scene" --upscale 2
+  python generate.py "fast result" --model SimianLuo/LCM_Dreamshaper_v7 --steps 4
 
-{RECOMMENDED_MODELS}
+{MODEL_FAMILIES}
 All options:
 """
 
@@ -113,6 +108,8 @@ parser.add_argument("--morph", type=str, default=None,
                     help="Text appended each frame to animate the prompt (e.g. 'turns into a dragon')")
 parser.add_argument("--fps", type=int, default=8,
                     help="Frames per second for output video (default: 8)")
+parser.add_argument("--upscale", type=int, default=None,
+                    help="Upscale output by Nx after generation (e.g. --upscale 2). Uses Lanczos.")
 args = parser.parse_args()
 
 if not args.prompt or args.help:
@@ -140,28 +137,39 @@ if args.size:
 is_video = args.frames > 1
 
 try:
-    base_pipe = StableDiffusionPipeline.from_pretrained(args.model, torch_dtype=torch.float32)
+    base_pipe = DiffusionPipeline.from_pretrained(args.model, torch_dtype=torch.float32)
 except Exception as e:
     print(f"\nError loading model '{args.model}': {e}")
     print()
     print("Possible fixes:")
-    print("  1. Check the model name is correct (see recommendations above)")
+    print("  1. Check the model name is correct (see doc/model_types.txt)")
     print("  2. If the model requires authentication:")
     print("     huggingface-cli login")
     print(f"  3. Use the default model instead:")
     print(f"     python {sys.argv[0]} \"{args.prompt}\" --model segmind/tiny-sd")
     sys.exit(1)
 
+pipe_type = type(base_pipe).__name__
 if args.mode == "img2img":
-    pipe = StableDiffusionImg2ImgPipeline.from_pipe(base_pipe)
+    if pipe_type == "StableDiffusionPipeline":
+        from diffusers import StableDiffusionImg2ImgPipeline
+        pipe = StableDiffusionImg2ImgPipeline.from_pipe(base_pipe)
+    else:
+        print(f"img2img not supported for {pipe_type}, falling back to generate")
+        pipe = base_pipe
 elif args.mode == "inpaint":
-    pipe = StableDiffusionInpaintPipeline.from_pipe(base_pipe)
+    if pipe_type == "StableDiffusionPipeline":
+        from diffusers import StableDiffusionInpaintPipeline
+        pipe = StableDiffusionInpaintPipeline.from_pipe(base_pipe)
+    else:
+        print(f"inpaint not supported for {pipe_type}, falling back to generate")
+        pipe = base_pipe
 else:
     pipe = base_pipe
 
 pipe = pipe.to("cpu")
 pipe.enable_attention_slicing()
-if args.unsafe:
+if args.unsafe and pipe_type == "StableDiffusionPipeline":
     pipe.safety_checker = None
 
 init_image = None
@@ -186,6 +194,8 @@ if is_video:
             frame_prompt = args.prompt + ", " + ", ".join([args.morph] * (i + 1))
         else:
             frame_prompt = args.prompt
+
+        frame_prompt = truncate_for_clip(frame_prompt, pipe.tokenizer)
 
         frame_path = os.path.join(out_dir, f"frame_{i:04d}.png")
         print(f"  Frame {i+1}/{args.frames}: \"{frame_prompt[:60]}{'...' if len(frame_prompt) > 60 else ''}\"")
@@ -214,6 +224,8 @@ generator = None
 if args.seed is not None:
     generator = torch.Generator(device="cpu").manual_seed(args.seed)
 
+args.prompt = truncate_for_clip(args.prompt, pipe.tokenizer)
+
 kwargs = {
     "prompt": args.prompt,
     "num_inference_steps": args.steps,
@@ -235,6 +247,7 @@ elif args.mode == "inpaint":
     kwargs["height"] = args.height
 
 if args.neg:
+    args.neg = truncate_for_clip(args.neg, pipe.tokenizer)
     kwargs["negative_prompt"] = args.neg
 
 print(f"Mode: {args.mode}")
@@ -253,5 +266,12 @@ if args.seed:
     print(f"Seed: {args.seed}")
 
 image = pipe(**kwargs).images[0]
+
+if args.upscale:
+    w, h = image.size
+    new_size = (w * args.upscale, h * args.upscale)
+    print(f"Upscaling {image.size} → {new_size} ({args.upscale}x)")
+    image = image.resize(new_size, Image.LANCZOS)
+
 image.save(args.output)
 print(f"Saved to {args.output}")

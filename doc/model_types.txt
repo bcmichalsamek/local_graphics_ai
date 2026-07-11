@@ -1,0 +1,167 @@
+Model Types Supported by generate.py
+=====================================
+
+The script uses diffusers (HuggingFace) and auto-detects the pipeline class
+from the model's config.  All models below are usable with --model MODEL_ID.
+
+Quick reference:
+  CPU-safe (fast):     SD 1.x, LCM, Sana, Tiny models
+  CPU-safe (slow):     SDXL, PixArt, Kandinsky
+  Needs GPU:           SD 3.5, Flux, AuraFlow, Lumina
+
+
+1. SD 1.x / 2.x  (Stable Diffusion 1.x and 2.x)
+   Pipeline:     StableDiffusionPipeline
+   Text encoder: CLIP — 77 tokens max
+   Download:     1.5–6 GB
+   Runtime RAM:  ~2–5 GB (CPU)
+   CPU speed:    20–120 s per image (25 steps, 512x512)
+   Examples:
+     segmind/tiny-sd                       1.7 GB, fastest, decent quality (default)
+     CompVis/stable-diffusion-v1-4         1.8 GB, classic SD 1.4
+     nitrosocke/mo-di-diffusion            1.5 GB, anime/modern art
+     runwayml/stable-diffusion-v1-5        2.1 GB, improved v1.4
+     Lykon/dreamshaper-8                   2.5 GB, excellent quality and versatile
+     SG161222/Realistic_Vision_V5.1_noVAE  2.8 GB, photorealistic
+     dreamlike-art/dreamlike-photoreal-2.0 2.9 GB, realistic photos
+     andite/anything-v4.0                  2.2 GB, anime
+     prompthero/openjourney                1.9 GB, Midjourney-style
+     wavymulder/Analog-Diffusion           2.1 GB, analog film look
+   Notes: Best for CPU. HuggingFace selection works with --model.
+          No authentication needed for most.
+   CLIP limit: 77 tokens — truncation now shown with warning.
+
+
+2. SDXL  (Stable Diffusion XL)
+   Pipeline:     StableDiffusionXLPipeline
+   Text encoder: Dual CLIP — 77 + 77 tokens (~154 effective)
+   Download:     6–7 GB
+   Runtime RAM:  ~8–10 GB (CPU)
+   CPU speed:    60–300 s per image (25 steps, 1024x1024)
+   Examples:
+     stabilityai/stable-diffusion-xl-base-1.0    6.9 GB, base SDXL model
+     stabilityai/stable-diffusion-xl-refiner-1.0 6.0 GB, refiner (optional 2nd pass)
+     Lykon/dreamshaper-xl-1-0                    7.0 GB, community fine-tune
+   Notes: Higher quality, longer prompts.
+          Heavy on CPU — needs 10 GB+ free RAM.
+          Some models require HF login (huggingface-cli login).
+   CLIP limit: dual 77 tokens (better for long prompts).
+
+
+3. SD 3.5 / 3  (Stable Diffusion 3 and 3.5)
+   Pipeline:     StableDiffusion3Pipeline
+   Text encoder: T5 + CLIP — 256+ tokens
+   Download:     10–16 GB
+   Runtime RAM:  ~14+ GB (CPU)
+   CPU speed:    Very slow — minutes per image
+   Examples:
+     stabilityai/stable-diffusion-3.5-medium  12 GB, best quality
+     stabilityai/stable-diffusion-3-medium    10 GB, previous gen
+   Notes: Impractical on CPU without 16 GB+ RAM.
+          Not recommended for this script — needs GPU.
+
+
+4. Flux
+   Pipeline:     FluxPipeline (Flux.1), Flux2Pipeline (Flux.2)
+   Text encoder: T5 — 512 tokens
+   Download:     12–25 GB
+   Runtime RAM:  ~16+ GB (CPU)
+   CPU speed:    Extremely slow
+   Examples:
+     black-forest-labs/FLUX.1-schnell   12 GB, fast version
+     black-forest-labs/FLUX.1-dev       24 GB, full quality
+     black-forest-labs/FLUX.1-pro       API-only
+   Notes: State-of-the-art quality. Impractical on CPU.
+          Needs GPU with 12+ GB VRAM.
+
+
+5. LCM  (Latent Consistency Model)
+   Pipeline:     LatentConsistencyModelPipeline
+   Text encoder: CLIP — 77 tokens
+   Download:     1.5–6 GB
+   Runtime RAM:  ~2–5 GB (CPU)
+   CPU speed:    5–15 s per image (4 steps, 512x512)
+   Examples:
+     SimianLuo/LCM_Dreamshaper_v7        2.5 GB, good quality
+     latent-consistency/lcm-lora-sdv1-5  LoRA (small)
+   Notes: Very fast inference (4–8 steps). Good for CPU.
+          Lower quality than full-step models.
+          Use --steps 4 to --steps 8.
+   CLIP limit: 77 tokens.
+
+
+6. PixArt-Σ / PixArt-α
+   Pipeline:     PixArtSigmaPipeline / PixArtAlphaPipeline
+   Text encoder: T5 — 120 tokens
+   Download:     5–7 GB
+   Runtime RAM:  ~6–8 GB (CPU)
+   CPU speed:    40–180 s per image (20 steps)
+   Examples:
+     PixArt-alpha/PixArt-Sigma-XL-2-1024-MS   6.5 GB, Sigma version
+     PixArt-alpha/PixArt-alpha                 4.5 GB, original
+   Notes: Good quality-to-efficiency ratio.
+          Works on CPU with 8 GB+ RAM.
+
+
+7. Kandinsky 2.2 / 3
+   Pipeline:     KandinskyV22Pipeline / Kandinsky3Pipeline / KandinskyPipeline
+   Text encoder: Dual (CLIP + prior model)
+   Download:     4–8 GB
+   Runtime RAM:  ~6–10 GB (CPU)
+   CPU speed:    Moderate
+   Examples:
+     kandinsky-community/kandinsky-2-2-decoder   4.5 GB
+     kandinsky-community/kandinsky-3.1           7.0 GB
+   Notes: Different architecture (prior + decoder).
+          Prior model encodes text, decoder generates image.
+          More complex loading — two-stage pipeline.
+
+
+8. Sana
+   Pipeline:     SanaPipeline
+   Text encoder: Gemma (Google) — 8 000 tokens!
+   Download:     2–4 GB
+   Runtime RAM:  ~4–6 GB (CPU)
+   CPU speed:    Fast — efficient architecture (2025)
+   Examples:
+     Efficient-Large-Model/Sana_600M_1024px   2.0 GB, 600M params
+     mit-han-lab/Sana-1600M-1024px            3.5 GB, 1600M params
+   Notes: Very long prompt support (gemma tokenizer).
+          Efficient on CPU. New architecture.
+          Excellent for descriptive prompts.
+
+
+9. AuraFlow / Lumina / Lumina-Next
+   Pipeline:     AuraFlowPipeline / LuminaPipeline / Lumina2Pipeline
+   Text encoder: T5 — 256+ tokens
+   Download:     7–15 GB
+   Runtime RAM:  ~10+ GB (CPU)
+   CPU speed:    Slow
+   Examples:
+     fal/AuraFlow-v0.3              7.5 GB, flow-based model
+     Alpha-VLLM/Lumina-Next-T2I    12 GB, next-gen
+   Notes: Experimental. Not CPU-optimized.
+
+
+10. Miscellaneous / Other
+    Also available:
+      StableDiffusionImageVariationPipeline   (image → image variations)
+      DeepFloyd IF (IFPipeline)                       (T5, pixel-based)
+      Wuerstchen (WuerstchenPipeline)                 (efficient, 3 stages)
+      Latent Diffusion (LDMPipeline)                  (original LDM)
+      Versatile Diffusion (VersatileDiffusionPipeline)
+      UniDiffuser (UniDiffuserPipeline)
+    These are niche or experimental. Most require GPU.
+
+
+Model auto-detection
+--------------------
+The script loads the pipeline with:
+    pipe = DiffusionPipeline.from_pretrained(model_id, ...)
+
+diffusers reads the model_index.json in the model repo and
+automatically selects the correct pipeline class (SD 1.x, SDXL,
+SD 3.5, Flux, PixArt, etc.).  No manual pipeline selection needed.
+
+For img2img/inpaint modes, only SD 1.x is currently supported
+(via StableDiffusionImg2ImgPipeline / StableDiffusionInpaintPipeline).
