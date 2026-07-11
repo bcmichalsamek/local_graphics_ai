@@ -15,6 +15,13 @@ Vestavěné --style presety:
   big2       PixArt-alpha/PixArt-Sigma-XL-2-1024-MS       (~6,5 GB, PixArt-Sigma)
   big3       kandinsky-community/kandinsky-3.1             (~7,0 GB, Kandinsky)
 
+Animace:
+  --anim frames (výchozí)   Sekvenční slideshow, jeden obrázek po druhém.
+                             Funguje se všemi typy modelů. --morph pro přechody.
+  --anim animdiff            AnimateDiff: plynulá animace s koherentním pohybem.
+                             Pouze SD 1.x. Vyžaduje motion adapter (~1,7 GB stažení).
+                             Použití: --anim animdiff --frames 16 --fps 8
+
 Rychlý přehled:
   CPU-vhodné (rychlé):  SD 1.x, LCM, Sana, malé modely
   CPU-vhodné (pomalé):  SDXL, PixArt, Kandinsky

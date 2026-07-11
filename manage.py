@@ -3,7 +3,6 @@ import sys
 import os
 import shutil
 from huggingface_hub import HfApi, snapshot_download, model_info
-from diffusers import DiffusionPipeline
 
 CACHE = os.path.expanduser("~/.cache/huggingface/hub")
 
@@ -16,12 +15,6 @@ def fmt_size(n):
 
 def hub_dir(repo_id):
     return os.path.join(CACHE, "models--" + repo_id.replace("/", "--"))
-
-def parse_type(typ):
-    if typ not in ("model", "lora"):
-        print("Error: type must be 'model' or 'lora'")
-        sys.exit(1)
-    return typ
 
 def cmd_search(args):
     api = HfApi()

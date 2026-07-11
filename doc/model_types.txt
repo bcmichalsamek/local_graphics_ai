@@ -14,6 +14,13 @@ Built-in --style presets:
   big2       PixArt-alpha/PixArt-Sigma-XL-2-1024-MS       (~6.5 GB, PixArt-Sigma)
   big3       kandinsky-community/kandinsky-3.1             (~7.0 GB, Kandinsky)
 
+Animation:
+  --anim frames (default)    Sequential slideshow, one image at a time.
+                             Works with all model types. --morph for transitions.
+  --anim animdiff            AnimateDiff: smooth coherent motion video.
+                             SD 1.x only. Requires motion adapter (~1.7 GB download).
+                             Use: --anim animdiff --frames 16 --fps 8
+
 Quick reference:
   CPU-safe (fast):     SD 1.x, LCM, Sana, Tiny models
   CPU-safe (slow):     SDXL, PixArt, Kandinsky

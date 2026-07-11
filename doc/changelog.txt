@@ -1,6 +1,12 @@
 Changelog
 =========
 
+0.0.5  (2026-07-11)
+  - Code review fix: AnimateDiff fallback now correctly runs frames loop
+    when model isn't SD 1.x.
+  - Docs review: --anim option documented in doc/model_types.*.
+  - Cleanup: removed unused code from manage.py.
+
 0.0.4  (2026-07-11)
   - New --anim animdiff mode: AnimateDiff integration for smooth video
     animation with motion coherence (SD 1.x only, uses motion adapter).

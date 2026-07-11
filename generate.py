@@ -218,39 +218,38 @@ if is_video:
     out_dir = os.path.splitext(args.output)[0]
     os.makedirs(out_dir, exist_ok=True)
 
+    if is_animdiff and type(base_pipe).__name__ != "StableDiffusionPipeline":
+        print(f"AnimateDiff requires SD 1.x model, got {type(base_pipe).__name__}. Falling back to frames.")
+        is_animdiff = False
+
     if is_animdiff:
-        pipe_type = type(base_pipe).__name__
-        if pipe_type != "StableDiffusionPipeline":
-            print(f"AnimateDiff requires SD 1.x model, got {pipe_type}. Falling back to frames.")
-            is_animdiff = False
-        else:
-            print("Loading motion adapter (first download may take a while)...")
-            adapter = MotionAdapter.from_pretrained("guoyww/animatediff-motion-adapter-v1-5-2")
-            pipe = AnimateDiffPipeline.from_pipe(base_pipe, motion_adapter=adapter)
-            pipe = pipe.to("cpu")
-            pipe.enable_attention_slicing()
-            if args.unsafe:
-                sc = getattr(pipe, 'safety_checker', None)
-                if sc is not None:
-                    pipe.safety_checker = None
-            print(f"AnimateDiff ready, generating {args.frames} frames...")
-            gen = torch.Generator(device="cpu").manual_seed(args.seed) if args.seed is not None else None
-            frame_prompt = truncate_for_clip(args.prompt, pipe.tokenizer)
-            result = pipe(
-                prompt=frame_prompt,
-                num_frames=args.frames,
-                num_inference_steps=args.steps,
-                guidance_scale=args.guidance,
-                width=args.width,
-                height=args.height,
-                generator=gen,
-                negative_prompt=args.neg,
-            )
-            frames_list = result.frames[0]
-            for i, frame in enumerate(frames_list):
-                frame_path = os.path.join(out_dir, f"frame_{i:04d}.png")
-                frame.save(frame_path)
-            print(f"\nFrames saved to {out_dir}/")
+        print("Loading motion adapter (first download may take a while)...")
+        adapter = MotionAdapter.from_pretrained("guoyww/animatediff-motion-adapter-v1-5-2")
+        pipe = AnimateDiffPipeline.from_pipe(base_pipe, motion_adapter=adapter)
+        pipe = pipe.to("cpu")
+        pipe.enable_attention_slicing()
+        if args.unsafe:
+            sc = getattr(pipe, 'safety_checker', None)
+            if sc is not None:
+                pipe.safety_checker = None
+        print(f"AnimateDiff ready, generating {args.frames} frames...")
+        gen = torch.Generator(device="cpu").manual_seed(args.seed) if args.seed is not None else None
+        frame_prompt = truncate_for_clip(args.prompt, pipe.tokenizer)
+        result = pipe(
+            prompt=frame_prompt,
+            num_frames=args.frames,
+            num_inference_steps=args.steps,
+            guidance_scale=args.guidance,
+            width=args.width,
+            height=args.height,
+            generator=gen,
+            negative_prompt=args.neg,
+        )
+        frames_list = result.frames[0]
+        for i, frame in enumerate(frames_list):
+            frame_path = os.path.join(out_dir, f"frame_{i:04d}.png")
+            frame.save(frame_path)
+        print(f"\nFrames saved to {out_dir}/")
     else:
         print(f"Generating {args.frames} frames...")
         for i in range(args.frames):
