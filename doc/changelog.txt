@@ -1,6 +1,15 @@
 Changelog
 =========
 
+0.0.4  (2026-07-11)
+  - New --anim animdiff mode: AnimateDiff integration for smooth video
+    animation with motion coherence (SD 1.x only, uses motion adapter).
+    Use: --anim animdiff --frames 16 --fps 8
+  - New --anim frames (default): original slideshow mode (now explicit).
+  - Fix: truncate_for_clip now auto-detects tokenizer.model_max_length
+    (77 for CLIP, 120+ for T5, 8000 for Gemma/Sana).
+  - Fix: --unsafe safety checker removal works with all pipeline types.
+
 0.0.3  (2026-07-11)
   - New --lora PATH and --lora-scale FLOAT: load LoRA adapters (character
     faces, art styles, poses) from HF or local safetensors files.

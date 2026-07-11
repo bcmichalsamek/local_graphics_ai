@@ -3,15 +3,19 @@ import sys
 import os
 import re
 from PIL import Image
-from diffusers import DiffusionPipeline, StableDiffusionImg2ImgPipeline, StableDiffusionInpaintPipeline
+from diffusers import DiffusionPipeline, StableDiffusionImg2ImgPipeline, StableDiffusionInpaintPipeline, AnimateDiffPipeline, MotionAdapter
 import torch
 
-def truncate_for_clip(prompt, tokenizer, max_length=77):
+def truncate_for_clip(prompt, tokenizer, max_length=None):
+    if tokenizer is None:
+        return prompt
+    if max_length is None:
+        max_length = getattr(tokenizer, 'model_max_length', 77)
     tokens = tokenizer(prompt, truncation=False, return_tensors="pt")
     n = tokens.input_ids.shape[1]
     if n > max_length:
         truncated = tokenizer.decode(tokens.input_ids[0, :max_length], skip_special_tokens=True)
-        print(f"  [truncated prompt from {n} to {max_length} CLIP tokens]")
+        print(f"  [truncated prompt from {n} to {max_length} tokens]")
         return truncated
     return prompt
 
@@ -38,6 +42,8 @@ STYLE_HELP = "\n".join(f"    {k:12s}  {v['desc']}" for k, v in STYLES.items())
 
 MODEL_FAMILIES = """Use --lora PATH to load LoRA adapters (characters, styles, poses).
 Examples: --lora ntc-ai/SD-LoRA-test --lora-scale 0.8
+
+Use --anim animdiff --frames 16 for smooth video (AnimateDiff, SD 1.x only).
 
 Model families supported:
   SD 1.x / 2.x   — CLIP 77tok, 2-5GB RAM, CPU-fast   [default, best for CPU]
@@ -73,6 +79,7 @@ Examples:
   python generate.py "fast result" --model SimianLuo/LCM_Dreamshaper_v7 --steps 4
   python manage.py search lora "character"
   python generate.py "portrait of a woman" --lora ntc-ai/SD-LoRA-test --lora-scale 0.7
+  python generate.py "dancing character" --anim animdiff --frames 16 --fps 8
 
 {MODEL_FAMILIES}
 All options:
@@ -110,6 +117,8 @@ parser.add_argument("--height", type=int, default=512, help="Image height (defau
 parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducibility")
 parser.add_argument("--help", action="store_true", help="Show this help message")
 parser.add_argument("--unsafe", action="store_true", help="Disable NSFW safety checker")
+parser.add_argument("--anim", type=str, default="frames", choices=["frames", "animdiff"],
+                    help="Animation method: frames (slideshow) or animdiff (AnimateDiff, smooth motion)")
 parser.add_argument("--frames", type=int, default=1,
                     help="Number of frames to generate (default: 1). >1 enables video mode")
 parser.add_argument("--morph", type=str, default=None,
@@ -147,6 +156,7 @@ if args.size:
     args.width, args.height = args.size
 
 is_video = args.frames > 1
+is_animdiff = args.anim == "animdiff" and is_video
 
 try:
     base_pipe = DiffusionPipeline.from_pretrained(args.model, torch_dtype=torch.float32)
@@ -181,8 +191,10 @@ else:
 
 pipe = pipe.to("cpu")
 pipe.enable_attention_slicing()
-if args.unsafe and pipe_type == "StableDiffusionPipeline":
-    pipe.safety_checker = None
+if args.unsafe:
+    sc = getattr(pipe, 'safety_checker', None)
+    if sc is not None:
+        pipe.safety_checker = None
 
 if args.lora:
     try:
@@ -206,32 +218,66 @@ if is_video:
     out_dir = os.path.splitext(args.output)[0]
     os.makedirs(out_dir, exist_ok=True)
 
-    print(f"Generating {args.frames} frames...")
-    for i in range(args.frames):
-        frame_seed = args.seed + i if args.seed else None
-        gen = torch.Generator(device="cpu").manual_seed(frame_seed) if frame_seed is not None else None
-
-        if args.morph:
-            frame_prompt = args.prompt + ", " + ", ".join([args.morph] * (i + 1))
+    if is_animdiff:
+        pipe_type = type(base_pipe).__name__
+        if pipe_type != "StableDiffusionPipeline":
+            print(f"AnimateDiff requires SD 1.x model, got {pipe_type}. Falling back to frames.")
+            is_animdiff = False
         else:
-            frame_prompt = args.prompt
+            print("Loading motion adapter (first download may take a while)...")
+            adapter = MotionAdapter.from_pretrained("guoyww/animatediff-motion-adapter-v1-5-2")
+            pipe = AnimateDiffPipeline.from_pipe(base_pipe, motion_adapter=adapter)
+            pipe = pipe.to("cpu")
+            pipe.enable_attention_slicing()
+            if args.unsafe:
+                sc = getattr(pipe, 'safety_checker', None)
+                if sc is not None:
+                    pipe.safety_checker = None
+            print(f"AnimateDiff ready, generating {args.frames} frames...")
+            gen = torch.Generator(device="cpu").manual_seed(args.seed) if args.seed is not None else None
+            frame_prompt = truncate_for_clip(args.prompt, pipe.tokenizer)
+            result = pipe(
+                prompt=frame_prompt,
+                num_frames=args.frames,
+                num_inference_steps=args.steps,
+                guidance_scale=args.guidance,
+                width=args.width,
+                height=args.height,
+                generator=gen,
+                negative_prompt=args.neg,
+            )
+            frames_list = result.frames[0]
+            for i, frame in enumerate(frames_list):
+                frame_path = os.path.join(out_dir, f"frame_{i:04d}.png")
+                frame.save(frame_path)
+            print(f"\nFrames saved to {out_dir}/")
+    else:
+        print(f"Generating {args.frames} frames...")
+        for i in range(args.frames):
+            frame_seed = args.seed + i if args.seed else None
+            gen = torch.Generator(device="cpu").manual_seed(frame_seed) if frame_seed is not None else None
 
-        frame_prompt = truncate_for_clip(frame_prompt, pipe.tokenizer)
+            if args.morph:
+                frame_prompt = args.prompt + ", " + ", ".join([args.morph] * (i + 1))
+            else:
+                frame_prompt = args.prompt
 
-        frame_path = os.path.join(out_dir, f"frame_{i:04d}.png")
-        print(f"  Frame {i+1}/{args.frames}: \"{frame_prompt[:60]}{'...' if len(frame_prompt) > 60 else ''}\"")
+            frame_prompt = truncate_for_clip(frame_prompt, pipe.tokenizer)
 
-        pipe(
-            prompt=frame_prompt,
-            num_inference_steps=args.steps,
-            guidance_scale=args.guidance,
-            width=args.width,
-            height=args.height,
-            generator=gen,
-            negative_prompt=args.neg,
-        ).images[0].save(frame_path)
+            frame_path = os.path.join(out_dir, f"frame_{i:04d}.png")
+            print(f"  Frame {i+1}/{args.frames}: \"{frame_prompt[:60]}{'...' if len(frame_prompt) > 60 else ''}\"")
 
-    print(f"\nFrames saved to {out_dir}/")
+            pipe(
+                prompt=frame_prompt,
+                num_inference_steps=args.steps,
+                guidance_scale=args.guidance,
+                width=args.width,
+                height=args.height,
+                generator=gen,
+                negative_prompt=args.neg,
+            ).images[0].save(frame_path)
+
+        print(f"\nFrames saved to {out_dir}/")
 
     video_path = args.output
     ret = os.system(f'ffmpeg -y -framerate {args.fps} -i {out_dir}/frame_%04d.png -c:v libx264 -pix_fmt yuv420p "{video_path}" 2>/dev/null')
