@@ -55,36 +55,38 @@ def cmd_uninstall(args):
     print(f"Uninstalled: {repo_id}  (freed {size})")
 
 def cmd_list(args):
-    type_tag = "models" if args.type == "model" else ("lora" if args.type == "lora" else None)
     if not os.path.exists(CACHE):
         print("No cache directory found.")
         return
     items = []
     for d in os.listdir(CACHE):
-        if args.type == "model" and d.startswith("models--"):
-            name = d[8:].replace("--", "/")
-            snap = os.path.join(CACHE, d, "snapshots")
-            if os.path.isdir(snap):
-                for s in os.listdir(snap):
-                    size = os.popen(f"du -sh {os.path.join(CACHE, d)} 2>/dev/null").read().split()[0]
-                    items.append((name, size))
-                    break
-        elif args.type == "lora" and d.startswith("lora--"):
-            name = d[6:].replace("--", "/")
+        if not d.startswith("models--") and not d.startswith("lora--"):
+            continue
+        is_lora_prefix = d.startswith("lora--")
+        prefix = d[8 if d.startswith("models--") else 6:].replace("--", "/") if is_lora_prefix else d[8:].replace("--", "/")
+
+        snap = os.path.join(CACHE, d, "snapshots")
+        if not os.path.isdir(snap):
+            continue
+
+        for s in os.listdir(snap):
             size = os.popen(f"du -sh {os.path.join(CACHE, d)} 2>/dev/null").read().split()[0]
-            items.append((name, size))
+            tag = " [lora]" if is_lora_prefix else ""
+            items.append((prefix, size, tag))
+            break
+
     if not items:
         print(f"No {args.type}s cached.")
         return
-    print(f"{'Repo ID':50s} {'Size':>8s}")
-    print("-" * 60)
-    for name, size in sorted(items):
-        print(f"{name:50s} {size:>8s}")
+    print(f"{'Repo ID':50s} {'Size':>8s}  Type")
+    print("-" * 62)
+    for name, size, tag in sorted(items):
+        print(f"{name:50s} {size:>8s}{tag}")
 
 def cmd_info(args):
     repo_id = args.id
     try:
-        info = model_info(repo_id)
+        info = model_info(repo_id, files_metadata=True)
         print(f"ID:         {info.modelId}")
         print(f"Pipeline:   {info.pipeline_tag or 'N/A'}")
         print(f"Downloads:  {info.downloads or 0}")
@@ -115,7 +117,7 @@ def cmd_clean(args):
     refs = set()
     for d in os.listdir(CACHE):
         dpath = os.path.join(CACHE, d)
-        if d.startswith("models--") or d.startswith("lora--"):
+        if d.startswith("models--") or d.startswith("lora--") or d.startswith("spaces--"):
             snap = os.path.join(dpath, "snapshots")
             if os.path.isdir(snap):
                 for s in os.listdir(snap):
@@ -141,8 +143,8 @@ def main():
     parser.add_argument("command", type=str,
                         choices=["search", "install", "uninstall", "list", "info", "clean"],
                         help="Operation")
-    parser.add_argument("type", type=str, choices=["model", "lora"],
-                        help="Type: model or lora")
+    parser.add_argument("type", type=str, nargs="?", choices=["model", "lora"], default=None,
+                        help="Type: model or lora (optional for clean)")
     parser.add_argument("id", type=str, nargs="?", default=None,
                         help="Repo ID or search query")
     parser.add_argument("--query", type=str, default=None,

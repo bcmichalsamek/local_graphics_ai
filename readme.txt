@@ -3,7 +3,7 @@ LOCAL GRAPHICS AI
 ==============================================================================
 
 Author: tony
-Version: 0.0.2
+Version: 0.1.1
 
 CPU-friendly AI image generation using Stable Diffusion.
 
@@ -59,7 +59,7 @@ Key options:
   --init-image  Input image path (required for img2img and inpaint)
   --mask        Mask image path (required for inpaint)
   --strength    How much to transform (0-1, default 0.7)
-  --style       Preset: fast, realistic, porn, anime, fantasy
+  --style       Preset: fast, realistic, porn, anime, fantasy, big (SDXL), big2 (PixArt), big3 (Kandinsky)
   --model       HuggingFace model ID (default: segmind/tiny-sd)
   --steps       Denoising steps (default: 25)
   --guidance    Prompt adherence (default: 7.0, range 1-15)
@@ -71,6 +71,10 @@ Key options:
   --frames      Frame count (>1 enables video mode)
   --morph       Text appended each frame for animation
   --fps         Video framerate (default: 8)
+  --anim        Animation method: frames (slideshow, default) or animdiff (AnimateDiff, smooth)
+  --upscale     Upscale output by Nx using Lanczos (e.g. --upscale 2)
+  --lora        LoRA adapter path or HF repo ID
+  --lora-scale  LoRA blend strength (0-1, default 0.8)
   --unsafe      Disable safety checker (required for NSFW)
 
 See doc/usage.txt for complete documentation.

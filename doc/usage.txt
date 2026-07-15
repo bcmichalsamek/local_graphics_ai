@@ -121,6 +121,20 @@ positional:
 
   --fps         Frames per second for output video (default: 8).
 
+  --anim        One of: frames, animdiff (default: frames).
+                'animdiff' enables AnimateDiff for smooth temporally coherent
+                video. SD 1.x only; downloads motion adapter on first use.
+
+  --upscale     Integer factor to upscale output after generation (e.g. 2).
+                Uses Lanczos resampling. Works for single-image mode.
+
+  --lora        LoRA adapter path (local safetensors file or HuggingFace
+                repo ID). Loads community-trained character/style/pose
+                adapters.
+
+  --lora-scale  LoRA blend strength (0–1, default 0.8).
+                Lower = subtler effect; higher = stronger adaptation.
+
 ================================================================================
 4.  HOW TO WRITE GOOD PROMPTS
 ================================================================================
@@ -283,6 +297,9 @@ nitrosocke/mo-di-diffusion     1.5 GB  ★★★★    Anime/manga style
 CompVis/stable-diffusion-v1-4  1.8 GB  ★★★★    Classic SD 1.4
 Lykon/dreamshaper-8            2.5 GB  ★★★     Excellent quality
 SG161222/Realistic_Vision_V5.1 2.8 GB  ★★★     Photorealistic best
+stabilityai/stable-diffusion-xl-base-1.0    6.9 GB  ★★      SDXL, high-res, dual CLIP
+PixArt-alpha/PixArt-Sigma-XL-2-1024-MS      6.5 GB  ★★      PixArt-Sigma, T5 120tok
+kandinsky-community/kandinsky-3.1            7.0 GB  ★★      Kandinsky 3.1, prior+decoder
 
 A model caches after first download (~/.cache/huggingface/hub/).
 Any SD 1.x model from HuggingFace should work — just pass the full ID.
@@ -300,6 +317,9 @@ Log in with: huggingface-cli login
   porn      →  Realistic Vision V5.1, unsafe
   anime     →  mo-di-diffusion, safe
   fantasy   →  dreamshaper-8, safe
+  big       →  stabilityai/stable-diffusion-xl-base-1.0, safe
+  big2      →  PixArt-alpha/PixArt-Sigma-XL-2-1024-MS, safe
+  big3      →  kandinsky-community/kandinsky-3.1, safe
 
   python generate.py "naked woman" --style porn
   # equivalent to:
@@ -379,7 +399,26 @@ There is no image-level interpolation (e.g., cross-fading between two seeds),
 no latent-space interpolation, and no frame blending. The output is the raw
 decoded image from each independent generation pass.
 
-================================================================================
+12.7  AnimateDiff (smooth motion video)
+────────────────────────────────────────
+Use --anim animdiff to generate frames with temporal coherence — the
+character, lighting, and background stay consistent across frames.
+
+  python generate.py "woman dancing" --anim animdiff --frames 16 --fps 8
+
+Requirements:
+  • SD 1.x model only (e.g. segmind/tiny-sd, dreamshaper-8).
+  • Downloads motion adapter guoyww/animatediff-motion-adapter-v1-5-2
+    (~1.7 GB) on first use.
+
+Limitations:
+  • All frames are generated in one pipeline call — no per-frame prompt
+    variation (--morph is ignored).
+  • Frame count is flexible but typically 16–24 works best.
+  • Not compatible with img2img or inpaint modes.
+  • Falls back to frames mode if the loaded model is not SD 1.x.
+
+===============================================================================
 13. COMMON WORKFLOWS
 ================================================================================
 
@@ -672,16 +711,19 @@ No automatic prompt improvement, synonym expansion, or LLM-based refinement.
 17. APPENDIX: KEY CODE LINES
 ================================================================================
 
-All logic lives in a single 257-line file: generate.py
+All logic lives in a single 343-line file: generate.py
 
-  Parsing:         lines  9–15   (parse_size)
-  Styles:          lines 17–23   (STYLES dict)
-  Modes:           lines 84–86   (--mode argparse)
-  Video/morph:     lines 176–211 (frames loop, morph string, ffmpeg)
-  Seed in video:   line 182      (frame_seed = args.seed + i)
-  Seed in single:  lines 213–215 (generator = manual_seed)
-  Unsafe bypass:   line 165      (pipe.safety_checker = None)
-  Pipeline init:   lines 155–160 (img2img / inpaint pipeline construction)
+  Parsing:         lines 22–28   (parse_size)
+  Styles:          lines 30–39   (STYLES dict)
+  Modes:           lines 94–95   (--mode argparse)
+  Video frames:    lines 253–277 (frames loop, morph string)
+  Video animdiff:  lines 225–252 (AnimateDiff pipeline)
+  Seed in video:   line 256      (frame_seed = args.seed + i)
+  Seed in single:  lines 289–291 (generator = manual_seed)
+  Unsafe bypass:   line 197      (pipe.safety_checker = None)
+  Pipeline init:   lines 174–190 (img2img / inpaint pipeline construction)
+  LoRA loading:    lines 199–206 (load_lora_weights / fuse_lora)
+  Upscale:         lines 336–340 (image.resize with Lanczos)
 
 ================================================================================
 EOF

@@ -1,0 +1,181 @@
+===============================================================================
+LOCAL GRAPHICS AI — MANAGE.PY USAGE
+===============================================================================
+
+Author: tony
+Date:   2026-07-15
+
+manage.py is a companion tool for generate.py that manages HuggingFace models
+and LoRA adapters in the local cache. It can search the HuggingFace hub,
+download/remove models, list cached items, show detailed model info, and
+clean up orphaned cache files.
+
+  python manage.py <command> <type> [id]
+
+===============================================================================
+1.  COMMANDS
+===============================================================================
+
+1.1  search — find models/LoRAs on HuggingFace hub
+────────────────────────────────────────────────────
+
+  python manage.py search model "dreamshaper"
+  python manage.py search lora "character"
+
+Searches the HuggingFace hub for models (pipeline: text-to-image, library:
+diffusers) or LoRA adapters. Results show the top 20 by download count.
+
+  python manage.py search model "sdxl"
+  → 215 results, showing top 20:
+    Repo ID                                              Downloads     Updated
+    ────────────────────────────────────────────────────────────────────────────
+    stabilityai/stable-diffusion-xl-base-1.0             ...           ...
+
+
+1.2  install — download a model/LoRA to local cache
+─────────────────────────────────────────────────────
+
+  python manage.py install model Lykon/dreamshaper-8
+  python manage.py install lora ntc-ai/SD-LoRA-test
+
+Downloads the repo from HuggingFace to ~/.cache/huggingface/hub/. All
+downloaded components can then be used with generate.py via --model or --lora.
+
+The first download may take several minutes depending on model size (1–7 GB
+for typical models). Subsequent runs use the cached copy automatically.
+
+Some models require accepting terms on HuggingFace. Log in first:
+
+  huggingface-cli login
+
+
+1.3  uninstall — remove a model/LoRA from cache
+─────────────────────────────────────────────────
+
+  python manage.py uninstall model Lykon/dreamshaper-8
+  python manage.py uninstall lora ntc-ai/SD-LoRA-test
+
+Removes the repo directory from the HuggingFace cache and frees disk space.
+If the repo is not found in cache, an error is shown.
+
+
+1.4  list — show all cached models/LoRAs
+─────────────────────────────────────────
+
+  python manage.py list model
+  python manage.py list lora
+
+Lists every repo in ~/.cache/huggingface/hub/ matching the type, together
+with its disk usage.
+
+  python manage.py list model
+  →  Repo ID                                              Size     Type
+     ─────────────────────────────────────────────────────────────────
+     Lykon/dreamshaper-8                                  5.2 GB
+     SG161222/Realistic_Vision_V5.1_noVAE                 4.0 GB
+     segmind/tiny-sd                                      1.0 GB
+
+  python manage.py list lora
+  →  No loras cached.
+
+
+1.5  info — show detailed metadata about a model/LoRA
+───────────────────────────────────────────────────────
+
+  python manage.py info model Lykon/dreamshaper-8
+  python manage.py info lora ntc-ai/SD-LoRA-test
+
+Fetches metadata from the HuggingFace hub (not from local cache):
+
+  ID:         Lykon/dreamshaper-8
+  Pipeline:   text-to-image
+  Downloads:  1,234,567
+  Likes:      890
+  License:    creativeml-openrail-m
+  Updated:    2025-09-15
+  Tags:       stable-diffusion, diffusion, text-to-image, pytorch
+  Files:      12 files, 5.2 GB total
+    unet/diffusion_pytorch_model.safetensors    3.3 GB
+    scheduler/scheduler_config.json             1.2 KB
+    ...
+
+
+1.6  clean — remove orphaned cache blobs
+─────────────────────────────────────────
+
+  python manage.py clean
+
+HuggingFace's cache stores downloaded files as content-addressed blobs in a
+shared blobs/ directory. When a repo is uninstalled, its blob references are
+removed but the blobs themselves may remain. This command finds and deletes
+any blob not referenced by any remaining cached repo.
+
+  python manage.py clean
+  →  Cleaned 3 orphaned blob(s), freed 156.2 MB
+
+
+===============================================================================
+2.  CACHE LOCATION
+===============================================================================
+
+All files are stored under ~/.cache/huggingface/hub/:
+
+  hub/
+  ├── blobs/              ← Content-addressed blob storage (shared)
+  ├── models--Lykon--dreamshaper-8/
+  │   ├── refs/
+  │   ├── snapshots/
+  │   └── blobs/          ← Symlinks into ../../blobs/
+  ├── models--segmind--tiny-sd/
+  └── ...
+
+Models use the prefix models--, LoRAs use lora-- (older convention) or
+models-- (modern huggingface_hub). manage.py handles both.
+
+The cache is shared with any other tool using huggingface_hub (e.g.
+diffusers, transformers) — nothing is lost if you delete it manually,
+but everything must be re-downloaded.
+
+
+===============================================================================
+3.  INTEGRATION WITH GENERATE.PY
+===============================================================================
+
+Once a model is installed with manage.py, it can be used with:
+
+  python generate.py "prompt" --model Lykon/dreamshaper-8
+
+Once a LoRA is installed:
+
+  python generate.py "prompt" --lora ntc-ai/SD-LoRA-test --lora-scale 0.8
+
+HuggingFace's from_pretrained() automatically checks the cache before
+downloading, so --model and --lora work identically whether or not you
+used manage.py to install them. manage.py just provides explicit control
+over what is cached and lets you discover/remove items.
+
+
+===============================================================================
+4.  TIPS
+===============================================================================
+
+  • Run python manage.py list model to see what you have cached and how
+    much space it uses — models are 1–7 GB each and can fill a disk fast.
+
+  • Use search and info to evaluate a model before installing it:
+      python manage.py search model "dreamshaper"
+      python manage.py info model Lykon/dreamshaper-8
+
+  • Run python manage.py clean occasionally after uninstalling several
+    models — orphaned blobs can accumulate GBs of wasted space.
+
+  • If a model fails to load in generate.py, it may require authentication.
+    Log in first: huggingface-cli login. Then retry install or just use
+    --model directly — generate.py handles both paths identically.
+
+  • The cache is shared: if you also use Diffusers, Transformers, or other
+    HF libraries, their cached models will appear in list and may be
+    managed with the same commands.
+
+===============================================================================
+EOF

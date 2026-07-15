@@ -1,6 +1,16 @@
 Changelog
 =========
 
+0.1.1  (2026-07-15)
+  - New doc/manage.txt: comprehensive manage.py usage documentation.
+  - Doc fixes: readme.txt version bumped 0.0.2→0.0.5; added missing
+    --anim, --upscale, --lora, --lora-scale flags; added big/big2/big3
+    style presets to model table, style list, and style choices.
+  - Doc/usage.txt §12: added AnimateDiff (--anim animdiff) subsection.
+  - Doc/usage.txt §17: fixed stale line references and line count.
+  - Doc/readme.txt: added big/big2/big3 styles and 4 missing flags.
+  - manage.py: made type positional optional for clean command.
+
 0.0.5  (2026-07-11)
   - Code review fix: AnimateDiff fallback now correctly runs frames loop
     when model isn't SD 1.x.
