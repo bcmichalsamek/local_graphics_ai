@@ -1,0 +1,248 @@
+================================================================================
+LOCAL GRAPHICS AI — TEXTUAL TUI
+================================================================================
+
+Author: tony
+Version: 0.2.0
+
+tui.py is a Textual terminal UI for generate.py.  It starts with two
+workspaces, runs generation asynchronously, and renders the result inside the
+terminal.
+
+  ./venv/bin/python tui.py --lang cs
+
+Languages: Czech (cs), English (en), Polish (pl).  Default: cs.
+
+================================================================================
+1.  INSTALL
+================================================================================
+
+  ./install.sh install tui
+
+or install everything:
+
+  ./install.sh install all
+
+The TUI itself needs only the Python "textual" package.  Image generation
+still uses the normal generate.py stack (torch, diffusers, transformers,
+accelerate, pillow, huggingface_hub, sentencepiece, safetensors, tqdm).
+
+Optional terminal image tools:
+
+  chafa        best caca/ASCII output and sixel support
+  caca-utils   provides img2txt (libcaca)
+  img2sixel    sixel output from libsixel
+
+On Debian/Ubuntu:
+
+  sudo apt install chafa caca-utils libsixel-bin
+
+If none of these are installed, tui.py uses its built-in ANSI truecolor
+half-block renderer and a built-in ASCII/caca-style fallback.
+
+================================================================================
+2.  LAUNCH
+================================================================================
+
+  python tui.py
+  python tui.py --lang en
+  python tui.py --lang pl --renderer caca
+  python tui.py --renderer kitty
+  python tui.py --output-dir ./gallery
+
+Options:
+
+  --lang {cs,en,pl}       UI language (default: cs)
+  --renderer NAME         auto, ansi, caca, kitty, iterm, sixel
+  --output-dir DIR        Generated image directory (default: ./outputs)
+  --list-renderers        Show terminal support and exit
+  --version               Show version and exit
+
+================================================================================
+3.  WORKSPACES
+================================================================================
+
+Two workspaces are available from the start:
+
+  1. Simple image generator
+     Text-to-image.  Prompt, negative prompt, preset, size, model, steps.
+
+  2. Simple image2image
+     Same controls, plus an input image path and a strength value.
+
+Switch with the tabs, Ctrl+1, or Ctrl+2.  Each workspace keeps its own form
+state, log, and preview.
+
+================================================================================
+4.  MINIMAL CONTROLS
+================================================================================
+
+Every workspace exposes only the essential settings:
+
+  Prompt            What to generate.
+  Negative prompt   What to avoid.
+  Preset            fast, realistic, porn, anime, fantasy, big, big2, big3,
+                    or custom.
+  Size              512x512, 768x512, 512x768, 768x768, 1024x1024, 640x640,
+                    384x384.
+  Model             HuggingFace model ID.  The preset fills this in; editing
+                    it switches the preset to "custom".
+  Steps             1–100 (default 25).
+
+image2image adds:
+
+  Input image       Path to an existing image.
+  Strength          0.01–1.0 (default 0.70).
+
+For img2img, steps × strength must be at least 1.  With strength 0.5 use at
+least 2 steps; with the default 25 steps this is never a problem.
+
+Preset behavior:
+
+  fast        segmind/tiny-sd
+  realistic   SG161222/Realistic_Vision_V5.1_noVAE
+  porn        SG161222/Realistic_Vision_V5.1_noVAE + unsafe
+  anime       nitrosocke/mo-di-diffusion
+  fantasy     Lykon/dreamshaper-8
+  big         stabilityai/stable-diffusion-xl-base-1.0
+  big2        PixArt-alpha/PixArt-Sigma-XL-2-1024-MS
+  big3        kandinsky-community/kandinsky-3.1
+
+The big presets automatically switch the size to 1024x1024 when the current
+size is still 512x512.  You can change it back afterwards.
+
+================================================================================
+5.  KEYBOARD
+================================================================================
+
+  Ctrl+1     Simple image generator
+  Ctrl+2     Simple image2image
+  Ctrl+L     Cycle language (cs → en → pl)
+  Ctrl+R     Cycle renderer
+  Ctrl+P     Render the current image with the selected terminal protocol
+  Ctrl+Q     Quit
+  Tab        Move focus
+  Enter      Activate focused button/field
+
+The language and renderer can also be changed with the selectors in the top
+bar.
+
+================================================================================
+6.  GENERATION
+================================================================================
+
+Press "Generate" in the active workspace.  The TUI runs:
+
+  python generate.py "<prompt>" --mode <mode> --output <file> \
+    --size <size> --steps <n> [--style <preset> | --model <model>] \
+    [--neg "<negative>"] [--init-image <path> --strength <n>]
+
+Generation runs in a background worker thread.  The UI stays responsive; log
+output is streamed into the Log panel.  "Cancel" terminates the running
+process.
+
+Successful output is saved under ./outputs/ by default:
+
+  generate_fast_YYYYMMDD_HHMMSS_mmm.png
+  img2img_fantasy_YYYYMMDD_HHMMSS_mmm.png
+
+The preview panel updates when generation finishes.
+
+================================================================================
+7.  TERMINAL IMAGE RENDERERS
+================================================================================
+
+tui.py has a live preview inside the TUI and a native-protocol preview that
+takes over the terminal.
+
+7.1  Live preview
+─────────────────
+The live preview always uses an embeddable renderer:
+
+  ansi (default)   truecolor half blocks (▀), two pixels per cell
+  caca             chafa/img2txt when available, built-in ASCII otherwise
+
+Kitty/iTerm2/sixel escape sequences cannot be embedded safely inside a
+Textual widget, so they are used by the native preview below.
+
+7.2  Native preview (Ctrl+P)
+────────────────────────────
+Ctrl+P suspends the TUI and prints the current image with the selected
+renderer:
+
+  auto     detect the terminal and use kitty/iTerm2/sixel/ANSI
+  ansi     truecolor half blocks
+  caca     chafa/img2txt, or built-in ASCII
+  kitty    Kitty graphics protocol
+  iterm    iTerm2 inline-image protocol (WezTerm also supports it)
+  sixel    chafa --format sixel or img2sixel
+
+Press Enter to return to the TUI.
+
+7.3  Standalone renderer
+────────────────────────
+The same renderer is available without the TUI:
+
+  python term_image.py image.png
+  python term_image.py image.png --renderer caca --width 100 --height 50
+  python term_image.py --list-renderers
+
+This is useful for scripts, galleries, or checking terminal support.
+
+================================================================================
+8.  LANGUAGE
+================================================================================
+
+The interface is translated in i18n.py.  All labels, placeholders, status
+messages, validation messages, preset names, and renderer names are available
+in:
+
+  cs   Čeština
+  en   English
+  pl   Polski
+
+Changing language with Ctrl+L or the top-bar selector updates both workspaces
+immediately without restarting.
+
+================================================================================
+9.  FILES
+================================================================================
+
+  tui.py          Textual app, workspaces, worker, preview widget
+  tui_core.py     presets, validation, command builder, output paths
+  i18n.py         cs/en/pl translations
+  term_image.py   ANSI/caca/kitty/iTerm2/sixel renderers
+  doc/tui.txt     this document
+
+Tests:
+
+  ./venv/bin/python -m unittest discover -s tests -v
+
+================================================================================
+10. TROUBLESHOOTING
+================================================================================
+
+"textual not found"
+  ./install.sh install tui
+
+Model download is slow
+  The first run downloads the selected model.  Use the fast preset
+  (segmind/tiny-sd) for quick iteration, or pre-install a model:
+
+    python manage.py install model Lykon/dreamshaper-8
+
+Image looks blocky in the live preview
+  That is the ANSI half-block renderer.  Press Ctrl+P and choose kitty,
+  iTerm2, sixel, or caca for a native/ASCII rendering.
+
+Ctrl+P shows escape characters instead of an image
+  Your terminal does not support the selected protocol.  Use --renderer ansi
+  or --renderer caca, or install chafa for sixel/caca support.
+
+Generation fails immediately
+  Check the Log panel.  Common causes: empty prompt, missing input image,
+  invalid steps/strength, or a model that needs HuggingFace login
+  (huggingface-cli login).
+
+================================================================================
+EOF

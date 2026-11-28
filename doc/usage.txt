@@ -3,7 +3,7 @@ LOCAL GRAPHICS AI — COMPLETE USAGE DOCUMENTATION
 ================================================================================
 
 Author: tony
-Date:   2026-07-09
+Date:   2026-07-09 (updated 2026-11-28)
 
 This covers every aspect of using the local_graphics_ai tool (generate.py),
 from basic image generation through advanced workflows, animation, and the
@@ -90,6 +90,9 @@ positional:
                   porn       Realistic Vision V5.1 (unsafe enabled)
                   anime      nitrosocke/mo-di-diffusion
                   fantasy    Lykon/dreamshaper-8
+                  big        stabilityai/stable-diffusion-xl-base-1.0 (~7GB)
+                  big2       PixArt-alpha/PixArt-Sigma-XL-2-1024-MS (~6.5GB)
+                  big3       kandinsky-community/kandinsky-3.1 (~7GB)
 
   --output      Output filename  (default: output.png)
                 In video mode the extension sets the container (.mp4).
@@ -387,7 +390,7 @@ To reduce flicker:
 
 12.5  The morph mechanism (code)
 ────────────────────────────────
-Line 186 of generate.py:
+Line 260 of generate.py:
   frame_prompt = args.prompt + ", " + ", ".join([args.morph] * (i + 1))
 
 Each frame i gets the morph text repeated i+1 times. This is a simple string
@@ -434,21 +437,24 @@ prompt is dialed in.
 
 13.2  Upscaling (making an image larger)
 ─────────────────────────────────────────
-This script has NO built-in upscaler. Options:
+The script has a built-in Lanczos post-upscale, but no AI super-resolution:
 
-  (a) Generate directly at the desired size.
+  (a) Built-in Lanczos upscale (no new detail):
+      python generate.py "prompt" --upscale 2 --output bigger.png
+
+  (b) Generate directly at the desired size.
       python generate.py "prompt" --size 1024x1024
 
-  (b) Use an external upscaler (Real-ESRGAN, ESRGAN, waifu2x).
+  (c) Use an external AI upscaler (Real-ESRGAN, ESRGAN, waifu2x).
       These are separate tools; pipe your output image through them.
 
-  (c) "Latent upscaling" via img2img:
+  (d) "Latent upscaling" via img2img:
       python generate.py "detailed, sharp" \\
         --mode img2img --init-image small.png --strength 0.25 --size 800x800
 
       Low strength preserves the original, high strength invents detail.
 
-  (d) True super-resolution requires a dedicated model — not included here.
+  (e) True AI super-resolution requires a dedicated model — not included here.
 
 13.3  Creating a naked version of a person
 ───────────────────────────────────────────
@@ -541,25 +547,27 @@ Not natively supported. Workaround:
 14. UNUSED / UNSUPPORTED FRAMEWORK FEATURES
 ================================================================================
 
-This section documents Stable Diffusion features that are NOT implemented in
-this script but exist in the broader ecosystem.
+This section documents Stable Diffusion features from the broader ecosystem
+and notes which ones this script supports (LoRA, Lanczos upscale) and which
+ones it does not.
 
-14.1  Consistent actors across images (no built-in)
-────────────────────────────────────────────────────
-You CANNOT define an "actor" or "character" that looks the same across
-different images. The model has no memory between runs.
+14.1  Consistent actors across images (LoRA only)
+─────────────────────────────────────────────────
+There is no native "actor" or "character" object that stays identical across
+runs. The model has no memory between runs. A character LoRA is the supported
+way to get repeatable faces/styles.
 
-Technologies that enable this (NOT included):
-  • Dreambooth: fine-tune the model on 10–20 photos of a person, then invoke
-    them with a unique token. Requires training (GPU recommended).
-  • Textual Inversion: learn a new embedding (a "word") for a face. Lighter
-    than Dreambooth but less powerful.
+Technologies that enable this:
   • LoRA: Low-Rank Adaptation. Small plug-in modules for specific characters
-    or styles. Very popular in the SD community.
+    or styles. Supported via --lora and --lora-scale.
+  • Dreambooth: fine-tune the model on 10–20 photos of a person, then invoke
+    them with a unique token. Requires training (GPU recommended). NOT included.
+  • Textual Inversion: learn a new embedding (a "word") for a face. Lighter
+    than Dreambooth but less powerful. NOT included.
   • IP-Adapter: image prompt conditioning (keep a face consistent via a
-    reference image).
+    reference image). NOT included.
 
-Without these, the only tool for consistency is:
+Without a LoRA, the only tools for consistency are:
   • Use the same seed + very similar prompts — the composition will be
     similar but the model may still change facial features.
   • Use img2img with low strength from a base image.
@@ -589,11 +597,11 @@ quality but is not exposed as an option.
 The mask for inpainting must be a separate image file prepared by the user.
 No text-to-mask or object-detection-to-mask feature exists.
 
-14.5  No super-resolution / upscaling
-──────────────────────────────────────
-As noted in 13.2, there is no built-in upscaler. The script only generates at
-whatever resolution you specify; it cannot increase the resolution of an
-existing image.
+14.5  No AI super-resolution (Lanczos only)
+────────────────────────────────────────────
+--upscale N resizes the generated image with Lanczos. It does NOT add detail
+or recover information like Real-ESRGAN / waifu2x. For true super-resolution,
+use an external model (section 13.2).
 
 14.6  No training or fine-tuning
 ─────────────────────────────────
@@ -611,7 +619,7 @@ Save and process externally.
 
 14.9  No multi-GPU / CUDA optimization
 ───────────────────────────────────────
-The script is pinned to CPU (line 162: pipe.to("cpu")).
+The script is pinned to CPU (line 192: pipe.to("cpu")).
 If you have a GPU, modify that line to "cuda" and add dtype=torch.float16.
 
 14.10 No prompt weighting
@@ -644,8 +652,9 @@ No automatic prompt improvement, synonym expansion, or LLM-based refinement.
 
 14.16 Summary of what you CAN'T do
 ───────────────────────────────────
-  • Create a recurring character across images (no Dreambooth/LoRA)
-  • Upscale an image (no SR)
+  • Create a recurring character without a LoRA (Dreambooth/Textual
+    Inversion/IP-Adapter are not included)
+  • AI-upscale an image (only Lanczos --upscale is built in)
   • Automatically generate inpainting masks
   • Use GPU acceleration without code changes
   • Interpolate between two seeds/prompts
@@ -704,7 +713,8 @@ No automatic prompt improvement, synonym expansion, or LLM-based refinement.
   │  HUGGINGFACE LOGIN (for gated models):                              │
   │    huggingface-cli login                                            │
   │                                                                     │
-  │  EXTERNAL UPSCALER: Real-ESRGAN, ESRGAN, waifu2x                    │
+  │  BUILT-IN UPSCALE:  --upscale 2  (Lanczos, no new detail)           │
+  │  EXTERNAL AI UPSCALER: Real-ESRGAN, ESRGAN, waifu2x                 │
   └─────────────────────────────────────────────────────────────────────┘
 
 ================================================================================
@@ -724,6 +734,23 @@ All logic lives in a single 343-line file: generate.py
   Pipeline init:   lines 174–190 (img2img / inpaint pipeline construction)
   LoRA loading:    lines 199–206 (load_lora_weights / fuse_lora)
   Upscale:         lines 336–340 (image.resize with Lanczos)
+
+================================================================================
+18. TEXTUAL TUI
+================================================================================
+
+  ./venv/bin/python tui.py --lang cs
+
+Two switchable workspaces (Ctrl+1 / Ctrl+2):
+  • Simple image generator
+  • Simple image2image
+
+UI languages: Czech (cs), English (en), Polish (pl).
+Minimal controls: preset, prompt, negative prompt, size, model, steps
+(+ init image and strength for img2img).
+
+Terminal preview: ANSI truecolor, caca/chafa, kitty graphics, iTerm2 inline
+images, and sixel. See doc/tui.txt for the complete guide.
 
 ================================================================================
 EOF

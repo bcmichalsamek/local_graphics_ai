@@ -3,7 +3,7 @@ LOCAL GRAPHICS AI
 ==============================================================================
 
 Author: tony
-Version: 0.1.1
+Version: 0.2.0
 
 CPU-friendly AI image generation using Stable Diffusion.
 
@@ -14,6 +14,16 @@ CPU-friendly AI image generation using Stable Diffusion.
   generate.py   Text-to-image, image-to-image, inpainting, and video
                 generation via Stable Diffusion. Runs entirely on CPU.
 
+  manage.py     Search, install, uninstall, list, and inspect HuggingFace
+                models and LoRA adapters. See doc/manage.txt for details.
+
+  tui.py        Textual terminal UI with switchable workspaces, CS/EN/PL
+                interface, async generation, and terminal image previews.
+                See doc/tui.txt for details.
+
+  term_image.py Standalone terminal image renderer: ANSI truecolor, caca,
+                kitty graphics, iTerm2 inline images, and sixel.
+
 ==============================================================================
 2.  INSTALLATION
 ==============================================================================
@@ -21,7 +31,8 @@ CPU-friendly AI image generation using Stable Diffusion.
   ./install.sh install all
 
 This creates (or reuses) the venv/ directory and installs all required
-Python packages (torch, diffusers, transformers, accelerate, pillow, etc.).
+Python packages (torch, diffusers, transformers, accelerate, pillow, textual,
+etc.).
 
 Commands:
   install   Install dependencies
@@ -32,7 +43,8 @@ Commands:
 
 Targets:
   all       All tool dependencies (default)
-  imggen    Dependencies for generate.py only (currently same as all)
+  imggen    Dependencies for generate.py
+  tui       Dependencies for tui.py (textual)
 
 ==============================================================================
 3.  USAGE (generate.py)
@@ -78,3 +90,23 @@ Key options:
   --unsafe      Disable safety checker (required for NSFW)
 
 See doc/usage.txt for complete documentation.
+
+================================================================================
+4.  TUI (tui.py)
+================================================================================
+
+  ./venv/bin/python tui.py --lang cs
+
+Two workspaces: Simple image generator and Simple image2image.
+Languages: Czech, English, Polish.
+Minimal controls: preset, prompt, negative prompt, size, model, steps
+(+ init image and strength for img2img).
+
+  Ctrl+1 / Ctrl+2   switch workspace
+  Ctrl+L            cycle language
+  Ctrl+R            cycle terminal renderer
+  Ctrl+P            render current image with the native terminal protocol
+  Ctrl+Q            quit
+
+Terminal preview supports ANSI truecolor, caca/chafa, kitty graphics, iTerm2
+inline images, and sixel. See doc/tui.txt for details.

@@ -1,5 +1,13 @@
 Generate images from text prompts using Stable Diffusion (CPU-friendly)
 
+manage.py — companion tool for managing HuggingFace models and LoRAs.
+See doc/manage.txt for full documentation.
+
+tui.py — Textual terminal UI (CS/EN/PL) with switchable workspaces and
+terminal image previews. See doc/tui.txt for full documentation.
+
+term_image.py — standalone ANSI/caca/kitty/iTerm2/sixel image renderer.
+
 Usage:
   python generate.py "your prompt" [options]
 
@@ -18,6 +26,9 @@ Examples:
   python generate.py "oil painting" --style fantasy
   python generate.py "make it oil painting" --mode img2img --init-image photo.jpg --strength 0.6
   python generate.py "replace car with bike" --mode inpaint --init-image scene.jpg --mask mask.png
+  python tui.py --lang cs
+  python tui.py --lang en --renderer caca
+  python term_image.py image.png --renderer ansi
 
 
 Recommended models (best quality-to-speed for CPU):

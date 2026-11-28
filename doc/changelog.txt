@@ -1,6 +1,22 @@
 Changelog
 =========
 
+0.2.0  (2026-11-28)
+  - New tui.py: Textual terminal UI with two switchable workspaces
+    (Simple image generator, Simple image2image), async generation,
+    cancellation, streamed logs, and live image preview.
+  - Multilingual UI (i18n.py): Czech, English, Polish; switch at runtime.
+  - Minimal controls per workspace: preset, prompt, negative prompt, size,
+    model, steps; img2img adds input image and strength.
+  - New term_image.py: ANSI truecolor half-block renderer, caca/chafa,
+    kitty graphics, iTerm2 inline images, and sixel; standalone CLI too.
+  - New doc/tui.txt and TUI sections in readme/usage docs.
+  - install.sh: new tui target and textual dependency.
+  - manage.py: list now filters model/lora and detects modern LoRA repos.
+  - Doc audit fixes: big/big2/big3 in style lists, --upscale and --lora
+    references, stale code line numbers, CZ option list.
+  - Added tests for presets, command building, i18n, and TUI mounting.
+
 0.1.1  (2026-07-15)
   - New doc/manage.txt: comprehensive manage.py usage documentation.
   - Doc fixes: readme.txt version bumped 0.0.2→0.0.5; added missing

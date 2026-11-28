@@ -54,6 +54,26 @@ def cmd_uninstall(args):
     shutil.rmtree(d)
     print(f"Uninstalled: {repo_id}  (freed {size})")
 
+LORA_FILES = ("adapter_config.json", "adapter_model.safetensors",
+              "pytorch_lora_weights.safetensors", "pytorch_lora_weights.bin")
+
+
+def repo_has_lora_files(path):
+    snap = os.path.join(path, "snapshots")
+    if not os.path.isdir(snap):
+        return False
+    for snapshot in os.listdir(snap):
+        root_dir = os.path.join(snap, snapshot)
+        for root, dirs, files in os.walk(root_dir):
+            if any(f in files for f in LORA_FILES):
+                return True
+            # LoRA files normally live at the repo root or one level below.
+            depth = root[len(root_dir):].count(os.sep)
+            if depth >= 1:
+                dirs[:] = []
+    return False
+
+
 def cmd_list(args):
     if not os.path.exists(CACHE):
         print("No cache directory found.")
@@ -63,7 +83,13 @@ def cmd_list(args):
         if not d.startswith("models--") and not d.startswith("lora--"):
             continue
         is_lora_prefix = d.startswith("lora--")
-        prefix = d[8 if d.startswith("models--") else 6:].replace("--", "/") if is_lora_prefix else d[8:].replace("--", "/")
+        path = os.path.join(CACHE, d)
+        is_lora = is_lora_prefix or repo_has_lora_files(path)
+        if args.type == "lora" and not is_lora:
+            continue
+        if args.type == "model" and is_lora:
+            continue
+        prefix = d[6:].replace("--", "/") if is_lora_prefix else d[8:].replace("--", "/")
 
         snap = os.path.join(CACHE, d, "snapshots")
         if not os.path.isdir(snap):
@@ -71,7 +97,7 @@ def cmd_list(args):
 
         for s in os.listdir(snap):
             size = os.popen(f"du -sh {os.path.join(CACHE, d)} 2>/dev/null").read().split()[0]
-            tag = " [lora]" if is_lora_prefix else ""
+            tag = " [lora]" if is_lora else ""
             items.append((prefix, size, tag))
             break
 

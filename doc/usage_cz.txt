@@ -3,7 +3,7 @@ LOCAL GRAPHICS AI — ÚPLNÁ UŽIVATELSKÁ DOKUMENTACE
 ================================================================================
 
 Autor: tony
-Datum: 2026-07-09
+Datum: 2026-07-09 (aktualizováno 2026-11-28)
 
 Tento dokument pokrývá každý aspekt použití nástroje local_graphics_ai
 (generate.py), od základního generování obrázků přes pokročilé pracovní
@@ -80,7 +80,8 @@ Tipy pro inpaint:
 
   --strength    Míra transformace 0–1 (výchozí 0.7).
 
-  --style       Předvolba stylu: fast | realistic | porn | anime | fantasy.
+  --style       Předvolba stylu: fast | realistic | porn | anime | fantasy |
+                big | big2 | big3.
 
   --output      Výstupní soubor (výchozí: output.png).
 
@@ -107,6 +108,15 @@ Tipy pro inpaint:
   --morph       Text připojovaný každému snímku pro animaci / progresi.
 
   --fps         Snímky za sekundu pro výstupní video (výchozí: 8).
+
+  --anim        frames | animdiff (výchozí: frames). animdiff = plynulé
+                AnimateDiff video, pouze SD 1.x, stáhne motion adapter.
+
+  --upscale     N-násobné zvětšení výstupu pomocí Lanczos (např. 2).
+
+  --lora        Cesta k LoRA adaptéru nebo HuggingFace repo ID.
+
+  --lora-scale  Síla LoRA (0–1, výchozí 0.8).
 
 ================================================================================
 4.  JAK PSÁT KVALITNÍ PROMPTY
@@ -260,6 +270,9 @@ Přihlaste se: huggingface-cli login
   porn      →  Realistic Vision V5.1, nebezpečný
   anime     →  mo-di-diffusion, bezpečný
   fantasy   →  dreamshaper-8, bezpečný
+  big       →  SDXL base 1.0, bezpečný (~7GB)
+  big2      →  PixArt-Sigma XL, bezpečný (~6.5GB)
+  big3      →  Kandinsky 3.1, bezpečný (~7GB)
 
 ================================================================================
 12. VIDEO A ANIMACE (PODROBNĚ)
@@ -315,7 +328,7 @@ Pro omezení blikání:
 
 12.5  Mechanismus morph (kód)
 ──────────────────────────────
-Řádek 186 v generate.py:
+Řádek 260 v generate.py:
   frame_prompt = args.prompt + ", " + ", ".join([args.morph] * (i + 1))
 
 Každý snímek i dostane morph text opakovaný i+1 krát.
@@ -342,14 +355,17 @@ Nejprve iterujte rychle s tiny-sd, pak přejděte na dreamshaper.
 
 13.2  Zvětšení obrázku (upscale)
 ──────────────────────────────────
-Tento skript NEMÁ vestavěný upscaler. Možnosti:
+Skript má vestavěný Lanczos upscale, ale ne AI super-resolution:
 
-  (a) Generujte přímo v cílovém rozlišení.
+  (a) Vestavěný Lanczos upscale (nepřidá detail):
+      python generate.py "prompt" --upscale 2 --output vetsi.png
+
+  (b) Generujte přímo v cílovém rozlišení.
       python generate.py "prompt" --size 1024x1024
 
-  (b) Použijte externí upscaler (Real-ESRGAN, ESRGAN, waifu2x).
+  (c) Použijte externí AI upscaler (Real-ESRGAN, ESRGAN, waifu2x).
 
-  (c) "Latent upscale" přes img2img:
+  (d) "Latent upscale" přes img2img:
       python generate.py "detailní, ostré" \\
         --mode img2img --init-image maly.png --strength 0.25 --size 800x800
 
@@ -415,21 +431,23 @@ Není nativně podporováno. Náhradní řešení:
   done
 
 ================================================================================
-14. NEPOUŽITÉ / NEPODPOROVANÉ FUNKCE FRAMEWORKU
+14. FUNKCE FRAMEWORKU: PODPOROVANÉ A NEPODPOROVANÉ
 ================================================================================
 
-14.1  Konzistentní postavy napříč obrázky (není implementováno)
-────────────────────────────────────────────────────────────────
-NELZE definovat "herce" nebo "postavu", která vypadá stejně napříč různými
-obrázky. Model nemá mezi běhy žádnou paměť.
+14.1  Konzistentní postavy napříč obrázky (pouze LoRA)
+───────────────────────────────────────────────────────
+Nativně nelze definovat "herce" nebo "postavu", která vypadá stejně napříč
+různými obrázky. Model nemá mezi běhy žádnou paměť. Podporovanou cestou
+k opakovatelným obličejům/stylům je character LoRA.
 
-Technologie, které to umožňují (NEJSOU součástí):
-  • Dreambooth: doučení modelu na 10–20 fotkách osoby.
-  • Textual Inversion: naučení nové "embeddings" pro obličej.
-  • LoRA: malé modulární vložky pro konkrétní postavy.
-  • IP-Adapter: conditioning pomocí referenčního obrázku.
+Technologie, které to umožňují:
+  • LoRA: malé modulární vložky pro konkrétní postavy. Podporováno přes
+    --lora a --lora-scale.
+  • Dreambooth: doučení modelu na 10–20 fotkách osoby. NENÍ součástí.
+  • Textual Inversion: naučení nové "embeddings" pro obličej. NENÍ součástí.
+  • IP-Adapter: conditioning pomocí referenčního obrázku. NENÍ součástí.
 
-Bez nich je jediným nástrojem pro konzistenci:
+Bez LoRA jsou jedinými nástroji pro konzistenci:
   • Stejný seed + velmi podobné prompty.
   • img2img s nízkou strength z jednoho základního obrázku.
 
@@ -447,9 +465,11 @@ na obličeje.
 ──────────────────────────────────────────
 Masku pro inpaint musí uživatel připravit jako samostatný obrázek.
 
-14.5  Žádný super-resolution / upscaling
-─────────────────────────────────────────
-Žádný vestavěný upscaler. Skript generuje pouze v zadaném rozlišení.
+14.5  Žádný AI super-resolution (pouze Lanczos)
+────────────────────────────────────────────────
+--upscale N zvětší obrázek pomocí Lanczos. Nepřidává však detail ani
+neobnovuje informace jako Real-ESRGAN / waifu2x. Pro skutečný
+super-resolution použijte externí model (sekce 13.2).
 
 14.6  Žádné trénování nebo fine-tuning
 ───────────────────────────────────────
@@ -465,7 +485,7 @@ Skript je pouze pro inferenci. Žádné Dreambooth, LoRA trénování.
 
 14.9  Žádná multi-GPU / CUDA optimalizace
 ───────────────────────────────────────────
-Skript je připnutý na CPU (řádek 162: pipe.to("cpu")).
+Skript je připnutý na CPU (řádek 192: pipe.to("cpu")).
 Pokud máte GPU, změňte řádek na "cuda".
 
 14.10 Žádné váhování promptu
@@ -494,8 +514,9 @@ Pro velmi velké obrázky (2K+) skript selže s OOM.
 
 14.16 Shrnutí, co NELZE dělat
 ───────────────────────────────
-  • Vytvořit opakující se postavu napříč obrázky (žádné Dreambooth/LoRA)
-  • Zvětšit obrázek (žádný SR)
+  • Vytvořit opakující se postavu bez LoRA (Dreambooth/Textual
+    Inversion/IP-Adapter nejsou součástí)
+  • AI-zvětšit obrázek (vestavěný je pouze Lanczos --upscale)
   • Automaticky generovat masky pro inpaint
   • Použít GPU akceleraci bez změny kódu
   • Interpolovat mezi dvěma seedy/prompty
@@ -538,7 +559,25 @@ Pro velmi velké obrázky (2K+) skript selže s OOM.
   HUGGINGFACE LOGIN (pro gated modely):
     huggingface-cli login
 
-  EXTERNÍ UPSCALER: Real-ESRGAN, ESRGAN, waifu2x
+  VESTAVĚNÝ UPSCALE: --upscale 2 (Lanczos, bez nového detailu)
+  EXTERNÍ AI UPSCALER: Real-ESRGAN, ESRGAN, waifu2x
+
+================================================================================
+TEXTUAL TUI
+================================================================================
+
+  ./venv/bin/python tui.py --lang cs
+
+Dva přepínatelné pracovní prostory (Ctrl+1 / Ctrl+2):
+  • Jednoduchý generátor obrázků
+  • Jednoduché image2image
+
+Jazyky UI: čeština (cs), angličtina (en), polština (pl).
+Minimální nastavení: předvolba, prompt, negativní prompt, velikost, model,
+kroky (+ vstupní obrázek a síla změny pro img2img).
+
+Náhled v terminálu: ANSI truecolor, caca/chafa, kitty graphics, iTerm2 a sixel.
+Podrobnosti viz doc/tui.txt.
 
 ================================================================================
 EOF
