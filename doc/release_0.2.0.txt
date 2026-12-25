@@ -14,7 +14,7 @@ This is the first release that ships real standalone binaries.
 ------------------------------------------------------------------------------
 
 Four single-file executables per platform are produced into
-outputs/release-0.2.0/<platform>/ (untracked; outputs/ is ignored by git):
+release/0.2.0/<platform>/ (tracked in git, also attached to GitHub Release):
 
   generate      CLI image/video generator (generate.py)
   manage        HuggingFace model/LoRA manager (manage.py)
@@ -49,12 +49,12 @@ ffmpeg to be installed (used by generate.py to stitch frames).
 
 Example usage (linux-amd64):
 
-  ./outputs/release-0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
-  ./outputs/release-0.2.0/linux-amd64/generate "fantasy landscape" --style fantasy
-  ./outputs/release-0.2.0/linux-amd64/tui
-  ./outputs/release-0.2.0/linux-amd64/manage list model
-  ./outputs/release-0.2.0/linux-amd64/manage search lora "character"
-  ./outputs/release-0.2.0/linux-amd64/term_image --list-renderers
+  ./release/0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
+  ./release/0.2.0/linux-amd64/generate "fantasy landscape" --style fantasy
+  ./release/0.2.0/linux-amd64/tui
+  ./release/0.2.0/linux-amd64/manage list model
+  ./release/0.2.0/linux-amd64/manage search lora "character"
+  ./release/0.2.0/linux-amd64/term_image --list-renderers
 
 The compiled TUI detects it is running as a frozen binary and launches the
 sibling compiled `generate` binary instead of `python generate.py`.
@@ -74,8 +74,8 @@ The script:
   - installs Nuitka build dependencies into the venv if missing
     (nuitka, ordered-set, zstandard, patchelf on Linux)
   - writes binaries and Nuitka reports to outputs/build_nuitka/<platform>/
-  - copies the four executables to outputs/release-<version>/<platform>/
-  - writes SHA256SUMS in outputs/release-<version>/<platform>/
+  - copies the four executables to release/<version>/<platform>/
+  - writes SHA256SUMS in release/<version>/<platform>/
 
 All platforms are built by .github/workflows/release.yml on push of a v*
 tag (or manual workflow_dispatch). Release archives:
@@ -85,7 +85,7 @@ tag (or manual workflow_dispatch). Release archives:
 
 Verify checksums:
 
-  cd outputs/release-0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
+  cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
 
 
 ------------------------------------------------------------------------------
@@ -118,8 +118,8 @@ Verify checksums:
     doc/tui.txt and doc/changelog.txt, but had no git tag/release.
   - Existing tags before this release: v0.0.1 - v0.0.5 (v0.1.1 and 0.2.0 had
     never been tagged). v0.2.0 is now tagged on master.
-  - Git repository is local-only (no remotes configured); binaries are built
-    locally and archived under outputs/release-0.2.0/.
+  - Git repository is prepared for GitHub publishing (no remote configured
+    yet); binaries are built locally and archived under release/0.2.0/.
   - Generated media and output directories are intentionally untracked
     (outputs/, output/, project/, work/, input/, local/).
   - Duplicate top-level bootstrap/helper files that existed before were

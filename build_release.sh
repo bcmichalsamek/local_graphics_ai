@@ -72,7 +72,7 @@ if [ "$IS_WINDOWS" = "0" ]; then
 fi
 
 VERSION="$("$PY" -c 'import tui_core; print(tui_core.VERSION)')"
-OUT="$ROOT/outputs/release-$VERSION/$PLATFORM"
+OUT="$ROOT/release/$VERSION/$PLATFORM"
 BUILD="$ROOT/outputs/build_nuitka/$PLATFORM"
 mkdir -p "$OUT" "$BUILD"
 

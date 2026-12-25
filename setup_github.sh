@@ -1,33 +1,40 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Prepare and publish this repository to GitHub.
+#
+# Usage:
+#   ./setup_github.sh [remote-url]
+#
+# Default remote: https://github.com/bcmichalsamek/local-graphics-ai.git
+set -euo pipefail
 
-# GitHub repository setup script for Local Graphics AI project
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
 
-echo "Setting up GitHub repository for Local Graphics AI project"
+REMOTE_URL="${1:-https://github.com/bcmichalsamek/local-graphics-ai.git}"
+BRANCH="$(git branch --show-current)"
+BRANCH="${BRANCH:-master}"
 
-# Initialize git if not already done
-if [ ! -d ".git" ]; then
-    echo "Initializing Git repository..."
-    git init
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Working tree is not clean. Commit or stash changes before publishing." >&2
+  git status --short >&2
+  exit 1
 fi
 
-# Add all files
-echo "Adding all files to Git..."
-git add .
+if git remote get-url origin >/dev/null 2>&1; then
+  echo "Updating origin -> $REMOTE_URL"
+  git remote set-url origin "$REMOTE_URL"
+else
+  echo "Adding origin -> $REMOTE_URL"
+  git remote add origin "$REMOTE_URL"
+fi
 
-# Create initial commit
-echo "Creating initial commit..."
-git commit -m "Initial commit: Local Graphics AI project"
-
-# Set up remote repository (replace with your actual GitHub username)
-echo "Setting up remote repository..."
-git remote add origin https://github.com/bcmichalsamek/local-graphics-ai.git
-
+echo "Repository is ready to publish:"
+echo "  Branch: $BRANCH"
+echo "  Tags:   $(git tag -l | tr '\n' ' ')"
 echo ""
-echo "Repository setup complete!"
+echo "Publishing with:"
+echo "  git push -u origin $BRANCH"
+echo "  git push origin --tags"
 echo ""
-echo "Next steps:"
-echo "1. Push to GitHub: git push -u origin main"
-echo "2. Make sure you have Git credentials configured"
-echo "3. Review the .gitignore file to ensure sensitive files are excluded"
-echo ""
-echo "Note: You may need to authenticate with GitHub if using HTTPS."
+echo "The Release Binaries workflow will build linux-amd64, win64, and"
+echo "linux-rpi artifacts and attach them to the GitHub Release for v* tags."

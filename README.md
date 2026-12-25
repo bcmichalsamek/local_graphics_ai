@@ -1,122 +1,227 @@
 # Local Graphics AI
 
-CPU-friendly AI image generation using Stable Diffusion for Atari 8-bit graphics.
+[![Release](https://img.shields.io/badge/release-v0.2.0-blue.svg)](https://github.com/bcmichalsamek/local-graphics-ai/releases)
+[![Python](https://img.shields.io/badge/python-3.8%2B-3776AB.svg)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platforms-linux--amd64%20%7C%20win64%20%7C%20linux--rpi-lightgrey.svg)](#prebuilt-binaries)
 
-## Overview
+CPU-friendly local AI image and short-video generation using Stable Diffusion
+and HuggingFace Diffusers. Runs entirely on CPU — no GPU required (SDXL,
+PixArt, Kandinsky, Flux, SD 3.x and other larger families can be used on
+machines with more RAM/GPU).
 
-This project provides tools for generating and processing images using AI-powered diffusion models, specifically optimized to run on CPU without requiring a GPU. It's designed with Atari 8-bit gaming aesthetics in mind but can be used for various image generation tasks.
+Includes a full CLI, an interactive Textual terminal UI, terminal image
+preview rendering, model/LoRA management, and standalone release binaries
+compiled with Nuitka.
 
 ## Features
 
-- Text-to-image generation
-- Image-to-image transformation
-- Inpainting capabilities
-- Video generation support
-- LoRA adapter support
-- Terminal-based UI (TUI)
+- **Text-to-image** generation with SD 1.x, SDXL, PixArt-Sigma, Kandinsky 3.1, and other Diffusers pipelines
+- **Image-to-image** and **inpainting** (`--mode img2img` / `inpaint`)
+- **Style presets** — `fast`, `realistic`, `anime`, `fantasy`, `porn`, `big` (SDXL), `big2` (PixArt-Sigma), `big3` (Kandinsky 3.1)
+- **LoRA adapters** — character/style/pose LoRAs from HuggingFace or local files
+- **Video / animation** — `--frames` slideshow mode with prompt morphing, or `--anim animdiff` for AnimateDiff motion (SD 1.x)
+- **Upscaling** (`--upscale N`), seeds, negative prompts, custom sizes
+- **Textual TUI** (`tui.py`) — two workspaces (txt2img, img2img), CS/EN/PL UI, async generation, cancellation, live preview
+- **Terminal renderer** (`term_image.py`) — ANSI truecolor, caca/chafa, kitty graphics, iTerm2 inline images, sixel
+- **Model manager** (`manage.py`) — search, install, list, inspect, remove HuggingFace models and LoRAs
+- **Standalone binaries** — `generate`, `manage`, `tui`, `term_image` compiled with Nuitka for Linux and Windows
 
-## Tools
+## Prebuilt binaries (v0.2.0+)
 
-### Main Scripts
+Version **0.2.0** is the first release shipping standalone binaries. They do
+not need Python or a venv at runtime; model weights are downloaded on first
+use into `~/.cache/huggingface/hub`.
 
-- `generate.py` - Core image generation using Stable Diffusion
-- `manage.py` - Model and LoRA management
-- `tui.py` - Terminal User Interface for easy interaction
-- `term_image.py` - Terminal image renderer (ANSI, caca, kitty, iTerm2, sixel)
+| Platform | Target | Runner | Files |
+|----------|--------|--------|-------|
+| `linux-amd64` | Linux x86_64 | `ubuntu-22.04` | `generate`, `manage`, `tui`, `term_image` |
+| `win64` | Windows x86_64 | `windows-latest` | `generate.exe`, `manage.exe`, `tui.exe`, `term_image.exe` |
+| `linux-rpi` | Linux ARM64 / aarch64 (Raspberry Pi OS 64-bit) | `ubuntu-24.04-arm` | `generate`, `manage`, `tui`, `term_image` |
 
-### Helper Scripts
-
-- `ret01.sh` - Image-to-image processing with "naked" prompt
-- `process_images.sh` - Comprehensive image processing script
-- `build_release.sh` - Build standalone Linux binaries with Nuitka
-
-## Installation
-
-### Prebuilt binaries (v0.2.0+)
-
-Standalone binaries (no Python/venv needed at runtime) are built with Nuitka
-and placed in `outputs/release-<version>/<platform>/`:
-
-| Platform      | Runner / OS                     | Files                    |
-|---------------|---------------------------------|--------------------------|
-| `linux-amd64` | Linux x86_64                    | `generate`, `manage`, ...|
-| `win64`       | Windows x86_64                  | `generate.exe`, ...      |
-| `linux-rpi`   | Linux ARM64 (Raspberry Pi OS 64-bit) | `generate`, ...    |
-
-Each platform directory contains `generate`, `manage`, `tui`, `term_image`
-(plus `.exe` on Windows) and `SHA256SUMS`.
+Tracked local builds live in `release/<version>/<platform>/` (with
+`SHA256SUMS`). Cross-platform builds are produced by
+[`.github/workflows/release.yml`](.github/workflows/release.yml) on native
+runners (Nuitka does not cross-compile) and attached to GitHub Releases.
 
 ```bash
-./outputs/release-0.2.0/linux-amd64/generate "a cute Atari 8-bit game character"
-./outputs/release-0.2.0/linux-amd64/tui
-./outputs/release-0.2.0/linux-amd64/manage list
-./outputs/release-0.2.0/linux-amd64/term_image --list-renderers
+# Linux amd64 examples
+./release/0.2.0/linux-amd64/generate "a cute Atari 8-bit game character" --output hero.png
+./release/0.2.0/linux-amd64/tui
+./release/0.2.0/linux-amd64/manage list model
+./release/0.2.0/linux-amd64/term_image --list-renderers
 ```
 
-Rebuild for the current platform with:
+> Video output (`--frames` / `--anim animdiff`) still requires `ffmpeg` on
+> `PATH` (`apt install ffmpeg`). Model weights are not bundled in the binaries.
+
+## From source
+
+Requirements: Python 3.8+, ~10 GB disk for models, 4 GB+ RAM recommended
+(CPU-only works; larger model families need more RAM/GPU).
+
+```bash
+git clone https://github.com/bcmichalsamek/local-graphics-ai.git
+cd local-graphics-ai
+./install.sh install all
+```
+
+`install.sh` creates/uses `venv/` and installs dependencies:
+
+| Command | Purpose |
+|---------|---------|
+| `./install.sh install [all\|imggen\|tui]` | Install dependencies |
+| `./install.sh check [all\|imggen\|tui]` | Verify dependencies |
+| `./install.sh upgrade [all\|imggen\|tui]` | Upgrade dependencies |
+| `./install.sh info [all\|imggen\|tui]` | Show installed versions |
+| `./install.sh uninstall [all\|imggen\|tui]` | Remove dependencies |
+
+## Usage
+
+### Generate an image
+
+```bash
+python generate.py "a cat wearing a hat"
+python generate.py "fantasy landscape" --style fantasy --size 768x512
+python generate.py "portrait" --model Lykon/dreamshaper-8 --neg "blurry, ugly"
+python generate.py "cyberpunk city" --size 768x512 --seed 42 --upscale 2 --output city.png
+```
+
+### Image-to-image and inpainting
+
+```bash
+python generate.py "make it oil painting" --mode img2img \
+  --init-image input.png --strength 0.6
+
+python generate.py "replace car with bike" --mode inpaint \
+  --init-image scene.png --mask mask.png
+```
+
+### LoRA adapters
+
+```bash
+python generate.py "portrait of a woman" --lora ntc-ai/SD-LoRA-test --lora-scale 0.7
+python manage.py search lora "character"
+python manage.py install lora some/lora-repo
+```
+
+### Video / animation
+
+```bash
+# Slideshow frames with prompt progression (all models)
+python generate.py "dancing character" --frames 16 --morph "turning around" --fps 8 --output dance.mp4
+
+# Smooth motion with AnimateDiff (SD 1.x models)
+python generate.py "dancing character" --anim animdiff --frames 16 --fps 8 --output dance.mp4
+```
+
+### Terminal UI
+
+```bash
+python tui.py --lang en
+./release/0.2.0/linux-amd64/tui --lang en
+```
+
+### Terminal image preview
+
+```bash
+python term_image.py --list-renderers
+python term_image.py outputs/gallery_p02/dune_1.png --width 80 --height 40
+```
+
+### Manage models and LoRAs
+
+```bash
+python manage.py search model "stable diffusion"
+python manage.py install model segmind/tiny-sd
+python manage.py list model
+python manage.py info model segmind/tiny-sd
+python manage.py uninstall model segmind/tiny-sd
+python manage.py clean
+```
+
+## Style presets
+
+| Style | Model | Notes |
+|-------|-------|-------|
+| `fast` | `segmind/tiny-sd` | Default, CPU-friendly |
+| `realistic` | `SG161222/Realistic_Vision_V5.1_noVAE` | Photorealistic |
+| `porn` | `SG161222/Realistic_Vision_V5.1_noVAE` | Realistic NSFW (enables `--unsafe`) |
+| `anime` | `nitrosocke/mo-di-diffusion` | Anime/manga |
+| `fantasy` | `Lykon/dreamshaper-8` | Fantasy/artistic |
+| `big` | `stabilityai/stable-diffusion-xl-base-1.0` | SDXL, ~7 GB |
+| `big2` | `PixArt-alpha/PixArt-Sigma-XL-2-1024-MS` | PixArt-Sigma, ~6.5 GB |
+| `big3` | `kandinsky-community/kandinsky-3.1` | Kandinsky 3.1, ~7 GB |
+
+## Building release binaries
 
 ```bash
 ./build_release.sh
 ```
 
-Nuitka cannot cross-compile, so all-platform builds run on native GitHub
-Actions runners via `.github/workflows/release.yml` (triggered by `v*` tags
-or `workflow_dispatch`) and upload archives to the GitHub Release.
+- Uses [Nuitka](https://nuitka.net/) to compile Python to C and then to a
+  single native executable per CLI (`--onefile`).
+- Detects the current platform (`linux-amd64`, `win64`, `linux-rpi`) or
+  accepts `PLATFORM=<target>`.
+- Installs build tools (`nuitka`, `ordered-set`, `zstandard`, `patchelf` on
+  Linux) into `venv/` if missing.
+- Writes binaries and checksums to `release/<version>/<platform>/` and build
+  reports to `outputs/build_nuitka/<platform>/`.
 
-### From source
+All-platform CI builds run on native GitHub Actions runners when a `v*` tag
+is pushed (or via manual `workflow_dispatch`):
+
+- `ubuntu-22.04` → `linux-amd64`
+- `windows-latest` → `win64`
+- `ubuntu-24.04-arm` → `linux-rpi` (ARM64)
+
+## Tests
 
 ```bash
-./install.sh install
+./venv/bin/python -m unittest discover -s tests
 ```
 
-This creates and populates the `venv/` directory with all required Python dependencies.
+## Documentation
 
-## Usage Examples
+- [`doc/usage.txt`](doc/usage.txt) — full usage guide (EN; CZ/HTML versions in `doc/`)
+- [`doc/tui.txt`](doc/tui.txt) — Textual TUI guide
+- [`doc/manage.txt`](doc/manage.txt) — model/LoRA manager
+- [`doc/model_types.txt`](doc/model_types.txt) — supported model families
+- [`doc/changelog.txt`](doc/changelog.txt) — version history
+- [`doc/release_0.2.0.txt`](doc/release_0.2.0.txt) — 0.2.0 release notes
+- [`readme.txt`](readme.txt) — classic plain-text documentation
 
-### Generate a simple image:
-```bash
-python generate.py "a cute Atari 8-bit game character"
-```
-
-### Transform an existing image:
-```bash
-python generate.py "naked" --mode img2img --init-image input.jpg --strength 0.6
-```
-
-### Create a video animation:
-```bash
-python generate.py "dancing character" --anim animdiff --frames 16 --fps 8
-```
-
-## Project Structure
+## Project structure
 
 ```
 .
-├── generate.py          # Main image generation script
-├── manage.py            # Model management script
-├── tui.py               # Terminal User Interface
-├── tui_core.py          # Shared TUI helpers (presets, validation, commands)
-├── i18n.py              # TUI translations (CS/EN/PL)
+├── generate.py          # Image/video generation CLI
+├── manage.py            # HuggingFace model/LoRA manager
+├── tui.py               # Textual terminal UI
+├── tui_core.py          # Shared presets, validation, command builder
+├── i18n.py              # CS/EN/PL translations
 ├── term_image.py        # Terminal image renderer
 ├── install.sh           # Dependency installer
-├── build_release.sh     # Standalone binary builder (Nuitka)
-├── readme.txt           # Detailed documentation
-├── process_images.sh    # Comprehensive processing script
-├── outputs/             # Generated media and release binaries (untracked)
-├── doc/                 # Documentation files
-└── tests/               # Test files
+├── build_release.sh     # Nuitka standalone binary builder
+├── release/             # Tracked release binaries + checksums
+├── doc/                 # Documentation
+├── tests/               # Unit tests
+├── .github/workflows/   # CI: tests + cross-platform release builds
+├── outputs/             # Generated media (untracked)
+├── output/ work/ input/ project/ local/  # Local working dirs (untracked)
+└── venv/                # Python environment (untracked)
 ```
 
-## Requirements
+## Responsible use
 
-- Python 3.8+
-- CPU with sufficient RAM (4GB+ recommended)
-- Approximately 10GB of disk space for models
+This project includes NSFW style presets. Use it only with consent, in
+compliance with applicable laws and the terms of the models you download.
+Generated images/videos should be labelled as AI-generated where required.
 
 ## License
 
-This project is provided as-is for educational and research purposes.
+MIT — see [LICENSE](LICENSE).
 
 ## Author
 
-Tony - Local Graphics AI Project
+Tony — Local Graphics AI Project

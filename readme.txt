@@ -61,20 +61,21 @@ Supported targets, built on native OS/arch runners:
   linux-rpi     Linux ARM64 / aarch64     generate, manage, tui, term_image
                 (Raspberry Pi OS 64-bit)
 
-Built binaries are written to outputs/release-<version>/<platform>/:
+Built binaries are written to release/<version>/<platform>/ and tracked
+in git (release files are the only exception to the ignored directories):
 
-  outputs/release-0.2.0/linux-amd64/generate     generate.py CLI
-  outputs/release-0.2.0/linux-amd64/manage       manage.py CLI
-  outputs/release-0.2.0/linux-amd64/tui          tui.py Textual TUI
-  outputs/release-0.2.0/linux-amd64/term_image   term_image.py renderer
-  outputs/release-0.2.0/linux-amd64/SHA256SUMS   checksums
+  release/0.2.0/linux-amd64/generate     generate.py CLI
+  release/0.2.0/linux-amd64/manage       manage.py CLI
+  release/0.2.0/linux-amd64/tui          tui.py Textual TUI
+  release/0.2.0/linux-amd64/term_image   term_image.py renderer
+  release/0.2.0/linux-amd64/SHA256SUMS   checksums
 
 Examples (Linux amd64):
 
-  ./outputs/release-0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
-  ./outputs/release-0.2.0/linux-amd64/tui
-  ./outputs/release-0.2.0/linux-amd64/manage list model
-  ./outputs/release-0.2.0/linux-amd64/term_image --list-renderers
+  ./release/0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
+  ./release/0.2.0/linux-amd64/tui
+  ./release/0.2.0/linux-amd64/manage list model
+  ./release/0.2.0/linux-amd64/term_image --list-renderers
 
 Rebuild the binaries for the current platform with:
 

@@ -82,7 +82,7 @@ jobs:
 
           version = Path("tui_core.py").read_text().split('VERSION = "', 1)[1].split('"', 1)[0]
           platform = os.environ["PLATFORM"]
-          src = Path("outputs") / ("release-" + version) / platform
+          src = Path("release") / version / platform
           out_dir = Path("artifacts")
           out_dir.mkdir(parents=True, exist_ok=True)
           files = sorted(p for p in src.iterdir() if p.is_file())
