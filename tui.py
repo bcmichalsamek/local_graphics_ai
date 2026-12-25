@@ -54,6 +54,7 @@ from tui_core import (
     PRESET_ORDER,
     SIZE_PRESETS,
     GenerationParams,
+    app_dir,
     build_command,
     default_output_dir,
     format_command,
@@ -728,7 +729,7 @@ class LocalGraphicsApp(App):
                 stderr=subprocess.STDOUT,
                 text=True,
                 bufsize=1,
-                cwd=str(Path(__file__).resolve().parent),
+                cwd=str(app_dir()),
             )
             self.current_process = process
             if process.stdout is not None:

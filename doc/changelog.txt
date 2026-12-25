@@ -1,7 +1,17 @@
 Changelog
 =========
 
-0.2.0  (2026-11-28)
+0.2.0  (2026-12-25)
+  - First release with standalone release binaries: generate, manage, tui,
+    and term_image compiled by Nuitka (Python -> C -> native ELF/PE, onefile),
+    built with build_release.sh into outputs/release-0.2.0/<platform>/ with
+    SHA256SUMS; release targets: linux-amd64, win64, linux-rpi (arm64).
+  - New .github/workflows/release.yml: native GitHub Actions runner matrix
+    (ubuntu-22.04, windows-latest, ubuntu-24.04-arm) builds all four CLIs on
+    v* tags / manual dispatch and attaches per-platform archives to the
+    GitHub Release.
+  - tui_core.py: frozen-binary support so the compiled TUI invokes the
+    sibling compiled generate binary instead of python generate.py.
   - New tui.py: Textual terminal UI with two switchable workspaces
     (Simple image generator, Simple image2image), async generation,
     cancellation, streamed logs, and live image preview.

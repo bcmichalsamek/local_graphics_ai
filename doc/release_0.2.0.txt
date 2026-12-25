@@ -1,0 +1,128 @@
+==============================================================================
+LOCAL GRAPHICS AI - RELEASE 0.2.0
+==============================================================================
+
+Date:    2026-12-25
+Author:  Tony - Local Graphics AI Project
+Tag:     v0.2.0
+
+This is the first release that ships real standalone binaries.
+
+
+------------------------------------------------------------------------------
+1.  RELEASE BINARIES
+------------------------------------------------------------------------------
+
+Four single-file executables per platform are produced into
+outputs/release-0.2.0/<platform>/ (untracked; outputs/ is ignored by git):
+
+  generate      CLI image/video generator (generate.py)
+  manage        HuggingFace model/LoRA manager (manage.py)
+  tui           Textual terminal UI (tui.py)
+  term_image    Terminal image renderer (term_image.py)
+  SHA256SUMS    SHA-256 checksums for the four binaries
+
+Platform targets:
+
+  linux-amd64   Linux x86_64 ELF binaries
+  win64         Windows x86_64 .exe binaries
+  linux-rpi     Linux ARM64 / aarch64 ELF binaries (Raspberry Pi OS 64-bit)
+
+Nuitka does not cross-compile, so each target is built natively:
+  - linux-amd64: built locally on this Linux x86_64 host; also CI ubuntu-22.04
+  - win64: CI windows-latest
+  - linux-rpi: CI ubuntu-24.04-arm (native ARM64 runner)
+CI workflow: .github/workflows/release.yml (push v* tag or workflow_dispatch);
+it builds all three platforms, creates tar.gz/zip archives, and attaches them
+to the GitHub Release.
+
+The binaries are built with Nuitka 4.4.4 (Python -> C -> native ELF/PE,
+onefile). The local linux-amd64 build used the project venv (Python 3.8.10,
+GCC 9.4.0, torch 2.4.1+cpu, diffusers 0.36.0, transformers 4.46.3,
+textual 6.2.1, pillow 10.4.0). CI builds use Python 3.11 with the pinned
+same dependency versions. They run without Python or venv/ at runtime.
+
+Each binary is self-contained for code and Python libraries, but it does NOT
+bundle model weights. Models are still downloaded on demand to the standard
+HuggingFace cache (~/.cache/huggingface/hub). Video output still requires
+ffmpeg to be installed (used by generate.py to stitch frames).
+
+Example usage (linux-amd64):
+
+  ./outputs/release-0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
+  ./outputs/release-0.2.0/linux-amd64/generate "fantasy landscape" --style fantasy
+  ./outputs/release-0.2.0/linux-amd64/tui
+  ./outputs/release-0.2.0/linux-amd64/manage list model
+  ./outputs/release-0.2.0/linux-amd64/manage search lora "character"
+  ./outputs/release-0.2.0/linux-amd64/term_image --list-renderers
+
+The compiled TUI detects it is running as a frozen binary and launches the
+sibling compiled `generate` binary instead of `python generate.py`.
+
+
+------------------------------------------------------------------------------
+2.  BUILDING / VERIFYING THE RELEASE
+------------------------------------------------------------------------------
+
+Reproduce the release binaries for the current platform with:
+
+  ./build_release.sh
+
+The script:
+  - detects platform (linux-amd64, win64, linux-rpi) or uses PLATFORM=...
+  - creates/uses venv/ (from ./install.sh install all or CI setup)
+  - installs Nuitka build dependencies into the venv if missing
+    (nuitka, ordered-set, zstandard, patchelf on Linux)
+  - writes binaries and Nuitka reports to outputs/build_nuitka/<platform>/
+  - copies the four executables to outputs/release-<version>/<platform>/
+  - writes SHA256SUMS in outputs/release-<version>/<platform>/
+
+All platforms are built by .github/workflows/release.yml on push of a v*
+tag (or manual workflow_dispatch). Release archives:
+  local-graphics-ai-0.2.0-linux-amd64.tar.gz
+  local-graphics-ai-0.2.0-win64.zip
+  local-graphics-ai-0.2.0-linux-rpi.tar.gz
+
+Verify checksums:
+
+  cd outputs/release-0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
+
+
+------------------------------------------------------------------------------
+3.  WHAT IS IN 0.2.0 (SINCE 0.0.5 / 0.1.1)
+------------------------------------------------------------------------------
+
+  - New tui.py: Textual terminal UI with two switchable workspaces
+    (Simple image generator, Simple image2image), async generation,
+    cancellation, streamed logs, and live image preview.
+  - Multilingual UI (i18n.py): Czech, English, Polish; switch at runtime.
+  - New term_image.py: ANSI truecolor half-block renderer, caca/chafa,
+    kitty graphics, iTerm2 inline images, and sixel; standalone CLI too.
+  - New tui_core.py: shared preset/validation/command helpers; frozen-binary
+    support so compiled TUI calls sibling compiled generate binary.
+  - First standalone release binaries for all four CLIs via build_release.sh,
+    with cross-platform CI release builds for win64, linux-amd64 and
+    linux-rpi (arm64) in .github/workflows/release.yml.
+  - install.sh: tui target and textual dependency.
+  - manage.py: list filters model/lora and detects modern LoRA repos.
+  - Documentation updates: binary release instructions in readme.txt and
+    README.md, release description in doc/release_0.2.0.txt, changelog.
+  - Tests for presets, command building (source + frozen), i18n, and TUI.
+
+
+------------------------------------------------------------------------------
+4.  RELEASE AUDIT SUMMARY (DEEP SEARCH)
+------------------------------------------------------------------------------
+
+  - Version 0.2.0 was already declared in tui_core.py, readme.txt, share.txt,
+    doc/tui.txt and doc/changelog.txt, but had no git tag/release.
+  - Existing tags before this release: v0.0.1 - v0.0.5 (v0.1.1 and 0.2.0 had
+    never been tagged). v0.2.0 is now tagged on master.
+  - Git repository is local-only (no remotes configured); binaries are built
+    locally and archived under outputs/release-0.2.0/.
+  - Generated media and output directories are intentionally untracked
+    (outputs/, output/, project/, work/, input/, local/).
+  - Duplicate top-level bootstrap/helper files that existed before were
+    cleaned up and tracked project files committed earlier ("Cleaned files").
+  - All 20 unit tests pass; all four release binaries were smoke-tested:
+    --help/--version/--list-renderers/list model/ANSI render.

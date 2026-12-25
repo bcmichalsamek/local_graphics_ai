@@ -88,7 +88,19 @@ KNOWN_MODELS = [
     "kandinsky-community/kandinsky-3.1",
 ]
 
-GENERATE_PY = Path(__file__).resolve().with_name("generate.py")
+def is_compiled() -> bool:
+    """Return True when running from a Nuitka/standalone frozen binary."""
+    return "__compiled__" in globals() or bool(getattr(sys, "frozen", False))
+
+
+def app_dir() -> Path:
+    """Directory containing the application (or the release binary)."""
+    if is_compiled():
+        return Path(sys.argv[0]).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+GENERATE_PY = app_dir() / "generate.py"
 
 
 @dataclass
@@ -222,11 +234,16 @@ def validate_params(params: GenerationParams) -> List[Tuple[str, str]]:
 def build_command(params: GenerationParams, python: Optional[str] = None,
                   generate_py: Optional[Path] = None) -> List[str]:
     """Build the generate.py command line for a TUI request."""
-    python = python or sys.executable
-    generate_py = Path(generate_py or GENERATE_PY)
-    cmd = [
-        python,
-        str(generate_py),
+    if python is None and generate_py is None and is_compiled():
+        exe_name = "generate.exe" if os.name == "nt" else "generate"
+        generate_bin = app_dir() / exe_name
+        cmd = [str(generate_bin)]
+    else:
+        python = python or sys.executable
+        generate_py = Path(generate_py or GENERATE_PY)
+        cmd = [python, str(generate_py)]
+
+    cmd += [
         params.prompt,
         "--mode",
         params.mode,

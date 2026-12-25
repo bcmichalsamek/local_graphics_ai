@@ -46,6 +46,49 @@ Targets:
   imggen    Dependencies for generate.py
   tui       Dependencies for tui.py (textual)
 
+2.1  PREBUILT BINARIES (0.2.0+)
+------------------------------------------------------------------------------
+
+Version 0.2.0 is the first release with standalone release binaries
+compiled with Nuitka (Python -> C -> native ELF/PE). They run without Python
+or venv/ at runtime (model downloads still go to the HuggingFace cache as
+usual; video output still needs ffmpeg).
+
+Supported targets, built on native OS/arch runners:
+
+  linux-amd64   Linux x86_64              generate, manage, tui, term_image
+  win64         Windows x86_64            generate.exe, manage.exe, ...
+  linux-rpi     Linux ARM64 / aarch64     generate, manage, tui, term_image
+                (Raspberry Pi OS 64-bit)
+
+Built binaries are written to outputs/release-<version>/<platform>/:
+
+  outputs/release-0.2.0/linux-amd64/generate     generate.py CLI
+  outputs/release-0.2.0/linux-amd64/manage       manage.py CLI
+  outputs/release-0.2.0/linux-amd64/tui          tui.py Textual TUI
+  outputs/release-0.2.0/linux-amd64/term_image   term_image.py renderer
+  outputs/release-0.2.0/linux-amd64/SHA256SUMS   checksums
+
+Examples (Linux amd64):
+
+  ./outputs/release-0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
+  ./outputs/release-0.2.0/linux-amd64/tui
+  ./outputs/release-0.2.0/linux-amd64/manage list model
+  ./outputs/release-0.2.0/linux-amd64/term_image --list-renderers
+
+Rebuild the binaries for the current platform with:
+
+  ./build_release.sh
+
+The script installs Nuitka build dependencies into venv/ if missing and
+writes fresh binaries, reports, and SHA256SUMS under outputs/. Release
+binaries are not tracked in git (outputs/ is ignored).
+
+Nuitka does not cross-compile. All-platform releases are built by the GitHub
+Actions workflow .github/workflows/release.yml on native runners
+(ubuntu-22.04, windows-latest, ubuntu-24.04-arm) on v* tags or manual
+dispatch, and uploaded as archives to the GitHub Release.
+
 ==============================================================================
 3.  USAGE (generate.py)
 ==============================================================================

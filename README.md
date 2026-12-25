@@ -22,13 +22,48 @@ This project provides tools for generating and processing images using AI-powere
 - `generate.py` - Core image generation using Stable Diffusion
 - `manage.py` - Model and LoRA management
 - `tui.py` - Terminal User Interface for easy interaction
+- `term_image.py` - Terminal image renderer (ANSI, caca, kitty, iTerm2, sixel)
 
 ### Helper Scripts
 
 - `ret01.sh` - Image-to-image processing with "naked" prompt
 - `process_images.sh` - Comprehensive image processing script
+- `build_release.sh` - Build standalone Linux binaries with Nuitka
 
 ## Installation
+
+### Prebuilt binaries (v0.2.0+)
+
+Standalone binaries (no Python/venv needed at runtime) are built with Nuitka
+and placed in `outputs/release-<version>/<platform>/`:
+
+| Platform      | Runner / OS                     | Files                    |
+|---------------|---------------------------------|--------------------------|
+| `linux-amd64` | Linux x86_64                    | `generate`, `manage`, ...|
+| `win64`       | Windows x86_64                  | `generate.exe`, ...      |
+| `linux-rpi`   | Linux ARM64 (Raspberry Pi OS 64-bit) | `generate`, ...    |
+
+Each platform directory contains `generate`, `manage`, `tui`, `term_image`
+(plus `.exe` on Windows) and `SHA256SUMS`.
+
+```bash
+./outputs/release-0.2.0/linux-amd64/generate "a cute Atari 8-bit game character"
+./outputs/release-0.2.0/linux-amd64/tui
+./outputs/release-0.2.0/linux-amd64/manage list
+./outputs/release-0.2.0/linux-amd64/term_image --list-renderers
+```
+
+Rebuild for the current platform with:
+
+```bash
+./build_release.sh
+```
+
+Nuitka cannot cross-compile, so all-platform builds run on native GitHub
+Actions runners via `.github/workflows/release.yml` (triggered by `v*` tags
+or `workflow_dispatch`) and upload archives to the GitHub Release.
+
+### From source
 
 ```bash
 ./install.sh install
@@ -58,15 +93,16 @@ python generate.py "dancing character" --anim animdiff --frames 16 --fps 8
 ```
 .
 ├── generate.py          # Main image generation script
-├── manage.py            # Model management script  
+├── manage.py            # Model management script
 ├── tui.py               # Terminal User Interface
-├── install.sh           # Installation script
+├── tui_core.py          # Shared TUI helpers (presets, validation, commands)
+├── i18n.py              # TUI translations (CS/EN/PL)
+├── term_image.py        # Terminal image renderer
+├── install.sh           # Dependency installer
+├── build_release.sh     # Standalone binary builder (Nuitka)
 ├── readme.txt           # Detailed documentation
-├── ret01.jpg            # Sample input image 1
-├── ret02.jpg            # Sample input image 2
-├── ret01.sh             # Processing script for ret01.jpg
 ├── process_images.sh    # Comprehensive processing script
-├── venv/                # Python virtual environment
+├── outputs/             # Generated media and release binaries (untracked)
 ├── doc/                 # Documentation files
 └── tests/               # Test files
 ```

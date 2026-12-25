@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from i18n import LANGUAGES, TRANSLATIONS, Translator, translation_keys
 from term_image import (
@@ -100,6 +101,15 @@ class CoreTests(unittest.TestCase):
         self.assertIn("/tmp/in.png", cmd)
         self.assertIn("--strength", cmd)
         self.assertIn("0.55", cmd)
+        self.assertIn("--style", cmd)
+
+    def test_build_command_frozen_binary(self):
+        params = make_params()
+        with patch("tui_core.is_compiled", return_value=True), \
+             patch("tui_core.app_dir", return_value=Path("/opt/release")):
+            cmd = build_command(params)
+        self.assertEqual(cmd[0], "/opt/release/generate")
+        self.assertNotIn("generate.py", cmd)
         self.assertIn("--style", cmd)
 
     def test_validation(self):

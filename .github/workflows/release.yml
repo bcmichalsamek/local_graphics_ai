@@ -1,0 +1,140 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-amd64
+            os: ubuntu-22.04
+          - platform: win64
+            os: windows-latest
+          - platform: linux-rpi
+            os: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ make patchelf ffmpeg
+
+      - name: Create venv and install dependencies
+        shell: bash
+        run: |
+          python -m venv venv
+          if [ -d venv/Scripts ]; then
+            PY="venv/Scripts/python"
+          else
+            PY="venv/bin/python"
+          fi
+          "$PY" -m pip install --upgrade pip
+          "$PY" -m pip install --disable-pip-version-check \
+            "numpy<2" \
+            "torch==2.4.1" \
+            "diffusers==0.36.0" \
+            "transformers==4.46.3" \
+            "accelerate==1.0.1" \
+            "pillow==10.4.0" \
+            "huggingface_hub>=0.25,<0.27" \
+            "sentencepiece==0.2.0" \
+            "safetensors==0.5.3" \
+            tqdm \
+            "textual==6.2.1"
+
+      - name: Build release binaries
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: bash build_release.sh
+
+      - name: Package release archive
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          python - <<'PY'
+          import os
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          version = Path("tui_core.py").read_text().split('VERSION = "', 1)[1].split('"', 1)[0]
+          platform = os.environ["PLATFORM"]
+          src = Path("outputs") / ("release-" + version) / platform
+          out_dir = Path("artifacts")
+          out_dir.mkdir(parents=True, exist_ok=True)
+          files = sorted(p for p in src.iterdir() if p.is_file())
+
+          if platform == "win64":
+              archive = out_dir / ("local-graphics-ai-%s-%s.zip" % (version, platform))
+              with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+                  for path in files:
+                      zf.write(path, path.name)
+          else:
+              archive = out_dir / ("local-graphics-ai-%s-%s.tar.gz" % (version, platform))
+              with tarfile.open(archive, "w:gz") as tf:
+                  for path in files:
+                      tf.add(path, arcname=path.name)
+          print("Created", archive)
+          PY
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.platform }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Prepare release notes
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -f "doc/release_${VERSION}.txt" ]; then
+            cp "doc/release_${VERSION}.txt" release_body.md
+          else
+            echo "Release ${GITHUB_REF_NAME}" > release_body.md
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_body.md
+          files: artifacts/*
+          fail_on_unmatched_files: true
