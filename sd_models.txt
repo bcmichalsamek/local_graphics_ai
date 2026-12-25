@@ -1,0 +1,13 @@
+## Installed Stable Diffusion Models (in ~/.cache/huggingface/hub/)
+
+| Model | Total Size | Components |
+|---|---|---|
+| Lykon/dreamshaper-8 | 5.2 GB | UNet 3.3G, Safety 1.2G, TextEnc 470M, VAE 320M |
+| Lykon/dreamshaper-7 | 5.2 GB | UNet 3.3G, Safety 1.2G, TextEnc 470M, VAE 320M |
+| SG161222/Realistic_Vision_V5.1_noVAE | 4.0 GB | UNet 3.3G, TextEnc 470M, VAE 320M |
+| segmind/tiny-sd | 1.0 GB | UNet 617M, TextEnc 235M, VAE 160M |
+
+Total disk usage: ~15.4 GB (some blobs shared via deduplication).
+
+4 additional models cached as config only (no weights downloaded yet):
+CompVis/stable-diffusion-v1-4, stable-diffusion-v1-5, Lykon/DreamShaper, nitrosocke/mo-di-diffusion

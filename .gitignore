@@ -1,9 +1,16 @@
+# Output and local working directories (never tracked)
+outputs/
+output/
+project/
+work/
+input/
+local/
+
+# Python virtual environment and caches
 venv/
-*.png
 __pycache__/
-*.pyc
-*.html
-sync.sh
-fuj_*
-scifi_*
-ava_*
+*.py[cod]
+
+# OS / editor files
+.DS_Store
+Thumbs.db

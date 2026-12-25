@@ -475,6 +475,7 @@ class LocalGraphicsApp(App):
         grid-columns: 1fr 1fr;
         grid-gutter: 0 1;
         height: auto;
+        margin-bottom: 1;
     }
 
     TextArea {
@@ -493,10 +494,11 @@ class LocalGraphicsApp(App):
     }
 
     Select {
-        height: 1;
-        width: 1fr;
-        border: none;
-        background: $boost;
+       height: 3;
+           width: 1fr;
+               border: none;
+                   background: $boost;
+                       color: $text;
     }
 
     .actions {

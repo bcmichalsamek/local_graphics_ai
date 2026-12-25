@@ -1,0 +1,12 @@
+This is **local_graphics_ai** v0.2.0 — a CPU-based AI image generation toolkit by "tony" using HuggingFace Diffusers.
+
+**Key files:**
+- `generate.py` — text-to-image, img2img, inpainting, video generation (supports SD 1.x/2.x, SDXL, SD 3.5, Flux, LCM, PixArt, Kandinsky, Sana, AuraFlow, etc.)
+- `manage.py` — HuggingFace model/LoRA management (search, install, uninstall, cache cleanup)
+- `tui.py` — Textual TUI with switchable workspaces, CS/EN/PL interface, async generation, terminal image preview
+- `term_image.py` — standalone ANSI/caca/kitty/iTerm2/sixel renderer
+- `install.sh` — dependency installer (torch, diffusers, transformers, accelerate, textual, etc.)
+
+Default model is `segmind/tiny-sd` (~50s/image on CPU). Runs entirely offline once models are cached.
+
+Want specific details on any part?

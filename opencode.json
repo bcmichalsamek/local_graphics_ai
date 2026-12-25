@@ -1,0 +1,23 @@
+  {
+	    "providers": {
+		        "llamacpp": {
+				      "package": "@opencode/ai/providers/openai-compatible",
+				            "settings": {
+						            "baseURL": "http://127.0.0.1:9931/v1"
+							          },
+								        "models": {
+										        "deepseek-coder": {
+												          "capabilities": {
+														              "tools": true
+															                },
+																	          "limit": {
+																			              "context": 65536,
+																				                  "output": 8192
+																						            }
+																							            }
+																								          }
+																									      }
+																									        },
+																										  "model": "llamacpp/deepseek-coder"
+  }
+
