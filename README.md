@@ -25,7 +25,7 @@ compiled with Nuitka.
 - **Textual TUI** (`tui.py`) — two workspaces (txt2img, img2img), CS/EN/PL UI, async generation, cancellation, live preview
 - **Terminal renderer** (`term_image.py`) — ANSI truecolor, caca/chafa, kitty graphics, iTerm2 inline images, sixel
 - **Model manager** (`manage.py`) — search, install, list, inspect, remove HuggingFace models and LoRAs
-- **Standalone binaries** — `generate`, `manage`, `tui`, `term_image` compiled with Nuitka for Linux and Windows
+- **Standalone binaries** — `generate`, `manage`, `tui`, `term_image` compiled with Nuitka for Linux x86_64, Windows x86_64, and Linux ARM64 (Raspberry Pi OS 64-bit)
 
 ## Prebuilt binaries (v0.2.0+)
 
@@ -39,10 +39,44 @@ use into `~/.cache/huggingface/hub`.
 | `win64` | Windows x86_64 | `windows-latest` | `generate.exe`, `manage.exe`, `tui.exe`, `term_image.exe` |
 | `linux-rpi` | Linux ARM64 / aarch64 (Raspberry Pi OS 64-bit) | `ubuntu-24.04-arm` | `generate`, `manage`, `tui`, `term_image` |
 
-Tracked local builds live in `release/<version>/<platform>/` (with
-`SHA256SUMS`). Cross-platform builds are produced by
+Tracked local builds live in `release/<version>/<platform>/` with
+`SHA256SUMS`. Cross-platform builds are produced by
 [`.github/workflows/release.yml`](.github/workflows/release.yml) on native
-runners (Nuitka does not cross-compile) and attached to GitHub Releases.
+runners (Nuitka does not cross-compile) and attached to GitHub Releases as:
+
+- `local-graphics-ai-0.2.0-linux-amd64.tar.gz`
+- `local-graphics-ai-0.2.0-win64.zip`
+- `local-graphics-ai-0.2.0-linux-rpi.tar.gz`
+
+### Download or clone with Git LFS
+
+The easiest way to get the binaries is to download the platform archive from
+the [GitHub Releases](https://github.com/bcmichalsamek/local-graphics-ai/releases)
+page — no Git or Git LFS required.
+
+The `generate` binary is ~236 MB (the other three are 13–25 MB), so
+`release/**/generate*` is stored in **Git LFS** (see `.gitattributes`); the
+smaller binaries are regular git files. To check out the repository with all
+binaries:
+
+```bash
+# Install Git LFS once per machine, then clone normally
+git lfs install
+git clone https://github.com/bcmichalsamek/local-graphics-ai.git
+cd local-graphics-ai
+git lfs pull
+```
+
+If `release/0.2.0/linux-amd64/generate` is a small text file starting with
+`version https://git-lfs.github.com/spec/v1`, the LFS object was not fetched;
+run `git lfs install && git lfs pull` to materialize it. Without Git LFS the
+source and the three smaller binaries are still usable.
+
+Verify the downloads with the included checksums:
+
+```bash
+cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
+```
 
 ```bash
 # Linux amd64 examples
@@ -167,6 +201,11 @@ python manage.py clean
   Linux) into `venv/` if missing.
 - Writes binaries and checksums to `release/<version>/<platform>/` and build
   reports to `outputs/build_nuitka/<platform>/`.
+- Includes distribution metadata for the libraries that query package
+  versions at import time (`diffusers`, `transformers`, `torch`, etc.).
+- `release/**/generate*` is tracked with Git LFS. Run `git lfs install` once
+  per clone before committing rebuilt binaries; the other binaries are small
+  enough for regular git.
 
 All-platform CI builds run on native GitHub Actions runners when a `v*` tag
 is pushed (or via manual `workflow_dispatch`):
@@ -174,6 +213,10 @@ is pushed (or via manual `workflow_dispatch`):
 - `ubuntu-22.04` → `linux-amd64`
 - `windows-latest` → `win64`
 - `ubuntu-24.04-arm` → `linux-rpi` (ARM64)
+
+> Building `generate` with Nuitka takes a long time (tens of minutes to a few
+> hours depending on CPU cores), so CI release runs are intentionally kept on
+> native runners and are best started with a tag or manual dispatch.
 
 ## Tests
 
@@ -203,7 +246,8 @@ is pushed (or via manual `workflow_dispatch`):
 ├── term_image.py        # Terminal image renderer
 ├── install.sh           # Dependency installer
 ├── build_release.sh     # Nuitka standalone binary builder
-├── release/             # Tracked release binaries + checksums
+├── release/             # Tracked release binaries + checksums (generate in Git LFS)
+├── .gitattributes       # Git LFS rules for release/**/generate*
 ├── doc/                 # Documentation
 ├── tests/               # Unit tests
 ├── .github/workflows/   # CI: tests + cross-platform release builds

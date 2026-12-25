@@ -136,7 +136,7 @@ args = parser.parse_args()
 if not args.prompt or args.help:
     print(USAGE)
     parser.print_help()
-    exit(0)
+    sys.exit(0)
 
 if args.style:
     s = STYLES[args.style]
@@ -284,7 +284,7 @@ if is_video:
         print(f"Video saved to {video_path}")
     else:
         print(f"ffmpeg not found. Install it to stitch frames: apt install ffmpeg")
-    exit(0)
+    sys.exit(0)
 
 generator = None
 if args.seed is not None:

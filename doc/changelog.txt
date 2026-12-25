@@ -6,10 +6,17 @@ Changelog
     and term_image compiled by Nuitka (Python -> C -> native ELF/PE, onefile),
     built with build_release.sh into release/0.2.0/<platform>/ with
     SHA256SUMS; release targets: linux-amd64, win64, linux-rpi (arm64).
+  - Release binaries are tracked in git; generate (~236 MB) is stored with
+    Git LFS via .gitattributes (release/**/generate*) and the smaller
+    binaries remain regular git files.
   - New .github/workflows/release.yml: native GitHub Actions runner matrix
     (ubuntu-22.04, windows-latest, ubuntu-24.04-arm) builds all four CLIs on
     v* tags / manual dispatch and attaches per-platform archives to the
-    GitHub Release.
+    GitHub Release. CI uses CPU-only PyTorch wheels and pinned dependencies.
+  - build_release.sh includes .dist-info metadata for libraries that query
+    package versions at import time (fixes PackageNotFoundError in onefile
+    builds); generate.py uses sys.exit() for --help/video completion under
+    Nuitka's no_site mode.
   - tui_core.py: frozen-binary support so the compiled TUI invokes the
     sibling compiled generate binary instead of python generate.py.
   - New tui.py: Textual terminal UI with two switchable workspaces

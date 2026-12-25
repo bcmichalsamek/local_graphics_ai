@@ -14,19 +14,26 @@ This is the first release that ships real standalone binaries.
 ------------------------------------------------------------------------------
 
 Four single-file executables per platform are produced into
-release/0.2.0/<platform>/ (tracked in git, also attached to GitHub Release):
+release/0.2.0/<platform>/:
 
-  generate      CLI image/video generator (generate.py)
+  generate      CLI image/video generator (generate.py) - ~236 MB, Git LFS
   manage        HuggingFace model/LoRA manager (manage.py)
   tui           Textual terminal UI (tui.py)
   term_image    Terminal image renderer (term_image.py)
   SHA256SUMS    SHA-256 checksums for the four binaries
 
-Platform targets:
+All files are tracked in git (the linux-amd64 build is in the repository)
+and the platform archives are also attached to the GitHub Release. Because
+generate exceeds GitHub's 100 MB tracked-file limit, release/**/generate* is
+stored in Git LFS via .gitattributes; the other binaries are regular git
+files.
 
-  linux-amd64   Linux x86_64 ELF binaries
-  win64         Windows x86_64 .exe binaries
-  linux-rpi     Linux ARM64 / aarch64 ELF binaries (Raspberry Pi OS 64-bit)
+Platform targets and release archives:
+
+  linux-amd64   Linux x86_64 ELF        local-graphics-ai-0.2.0-linux-amd64.tar.gz
+  win64         Windows x86_64 .exe     local-graphics-ai-0.2.0-win64.zip
+  linux-rpi     Linux ARM64 / aarch64   local-graphics-ai-0.2.0-linux-rpi.tar.gz
+                (Raspberry Pi OS 64-bit)
 
 Nuitka does not cross-compile, so each target is built natively:
   - linux-amd64: built locally on this Linux x86_64 host; also CI ubuntu-22.04
@@ -39,8 +46,9 @@ to the GitHub Release.
 The binaries are built with Nuitka 4.4.4 (Python -> C -> native ELF/PE,
 onefile). The local linux-amd64 build used the project venv (Python 3.8.10,
 GCC 9.4.0, torch 2.4.1+cpu, diffusers 0.36.0, transformers 4.46.3,
-textual 6.2.1, pillow 10.4.0). CI builds use Python 3.11 with the pinned
-same dependency versions. They run without Python or venv/ at runtime.
+textual 6.2.1, pillow 10.4.0). CI builds use Python 3.11 with the same
+pinned dependency versions (CPU-only PyTorch wheels). They run without
+Python or venv/ at runtime.
 
 Each binary is self-contained for code and Python libraries, but it does NOT
 bundle model weights. Models are still downloaded on demand to the standard
@@ -61,8 +69,26 @@ sibling compiled `generate` binary instead of `python generate.py`.
 
 
 ------------------------------------------------------------------------------
-2.  BUILDING / VERIFYING THE RELEASE
+2.  GETTING, BUILDING AND VERIFYING THE RELEASE
 ------------------------------------------------------------------------------
+
+Getting binaries without building:
+
+  - Download a platform archive from the GitHub Release page.
+  - Or clone with Git LFS and fetch the large generate binary:
+
+      git lfs install
+      git clone https://github.com/bcmichalsamek/local-graphics-ai.git
+      cd local-graphics-ai
+      git lfs pull
+
+If release/0.2.0/linux-amd64/generate is a tiny text pointer beginning with
+"version https://git-lfs.github.com/spec/v1", run git lfs install and
+git lfs pull to download the real binary.
+
+Verify checksums:
+
+  cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
 
 Reproduce the release binaries for the current platform with:
 
@@ -71,21 +97,25 @@ Reproduce the release binaries for the current platform with:
 The script:
   - detects platform (linux-amd64, win64, linux-rpi) or uses PLATFORM=...
   - creates/uses venv/ (from ./install.sh install all or CI setup)
-  - installs Nuitka build dependencies into the venv if missing
-    (nuitka, ordered-set, zstandard, patchelf on Linux)
-  - writes binaries and Nuitka reports to outputs/build_nuitka/<platform>/
-  - copies the four executables to release/<version>/<platform>/
+  - installs pinned Nuitka build dependencies into the venv if missing
+    (nuitka 4.4.4, ordered-set, zstandard, patchelf on Linux)
+  - includes .dist-info metadata for diffusers, transformers, torch,
+    accelerate, huggingface_hub, etc. (Nuitka onefile omits it by default,
+    which otherwise breaks importlib.metadata version checks at runtime)
+  - builds the four executables and Nuitka reports into
+    outputs/build_nuitka/<platform>/
+  - copies the executables into release/<version>/<platform>/
   - writes SHA256SUMS in release/<version>/<platform>/
+
+Because generate is stored in Git LFS, run "git lfs install" once per clone
+before committing rebuilt binaries. Confirm with "git lfs ls-files" that
+release/<version>/<platform>/generate is listed.
 
 All platforms are built by .github/workflows/release.yml on push of a v*
 tag (or manual workflow_dispatch). Release archives:
   local-graphics-ai-0.2.0-linux-amd64.tar.gz
   local-graphics-ai-0.2.0-win64.zip
   local-graphics-ai-0.2.0-linux-rpi.tar.gz
-
-Verify checksums:
-
-  cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
 
 
 ------------------------------------------------------------------------------
@@ -111,18 +141,23 @@ Verify checksums:
 
 
 ------------------------------------------------------------------------------
-4.  RELEASE AUDIT SUMMARY (DEEP SEARCH)
+4.  VERIFICATION
 ------------------------------------------------------------------------------
 
-  - Version 0.2.0 was already declared in tui_core.py, readme.txt, share.txt,
-    doc/tui.txt and doc/changelog.txt, but had no git tag/release.
-  - Existing tags before this release: v0.0.1 - v0.0.5 (v0.1.1 and 0.2.0 had
-    never been tagged). v0.2.0 is now tagged on master.
-  - Git repository is prepared for GitHub publishing (no remote configured
-    yet); binaries are built locally and archived under release/0.2.0/.
-  - Generated media and output directories are intentionally untracked
+  - Unit tests: 20 passing (tests/test_core.py, tests/test_tui.py).
+  - Checksums verified with: cd release/0.2.0/linux-amd64 &&
+    sha256sum -c SHA256SUMS
+  - Linux amd64 binaries smoke-tested:
+      generate --help
+      generate "a tiny red cube" --model segmind/tiny-sd --steps 1
+               --size 64x64 --output test.png
+      generate ... --frames 2 --fps 2 --output test.mp4  (with ffmpeg)
+      manage list model
+      tui --help / TUI startup
+      term_image --list-renderers and ANSI render
+  - win64 and linux-rpi binaries are built by CI on native runners and
+    attached to the GitHub Release for the v0.2.0 tag.
+  - Generated media and local working directories remain untracked
     (outputs/, output/, project/, work/, input/, local/).
-  - Duplicate top-level bootstrap/helper files that existed before were
-    cleaned up and tracked project files committed earlier ("Cleaned files").
-  - All 20 unit tests pass; all four release binaries were smoke-tested:
-    --help/--version/--list-renderers/list model/ANSI render.
+  - Repository published-ready: LICENSE (MIT), README.md, CONTRIBUTING.md,
+    tests workflow, release workflow, and Git LFS configuration.

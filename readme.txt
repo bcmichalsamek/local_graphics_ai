@@ -64,11 +64,35 @@ Supported targets, built on native OS/arch runners:
 Built binaries are written to release/<version>/<platform>/ and tracked
 in git (release files are the only exception to the ignored directories):
 
-  release/0.2.0/linux-amd64/generate     generate.py CLI
+  release/0.2.0/linux-amd64/generate     generate.py CLI (~236 MB, Git LFS)
   release/0.2.0/linux-amd64/manage       manage.py CLI
   release/0.2.0/linux-amd64/tui          tui.py Textual TUI
   release/0.2.0/linux-amd64/term_image   term_image.py renderer
   release/0.2.0/linux-amd64/SHA256SUMS   checksums
+
+The generate binary exceeds GitHub's 100 MB tracked-file limit, so
+release/**/generate* is stored with Git LFS (see .gitattributes). The three
+smaller binaries and SHA256SUMS are regular git files.
+
+Getting the binaries:
+
+  - Download local-graphics-ai-0.2.0-linux-amd64.tar.gz,
+    local-graphics-ai-0.2.0-win64.zip, or
+    local-graphics-ai-0.2.0-linux-rpi.tar.gz from GitHub Releases.
+  - Or clone with Git LFS installed first:
+
+      git lfs install
+      git clone https://github.com/bcmichalsamek/local-graphics-ai.git
+      cd local-graphics-ai
+      git lfs pull
+
+    Without git-lfs the generate file is only a pointer; if it starts with
+    "version https://git-lfs.github.com/spec/v1", run git lfs install and
+    git lfs pull to fetch the actual binary.
+
+Verify checksums after downloading or cloning:
+
+  cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
 
 Examples (Linux amd64):
 
@@ -81,9 +105,11 @@ Rebuild the binaries for the current platform with:
 
   ./build_release.sh
 
-The script installs Nuitka build dependencies into venv/ if missing and
-writes fresh binaries, reports, and SHA256SUMS under outputs/. Release
-binaries are not tracked in git (outputs/ is ignored).
+The script installs pinned Nuitka build dependencies (nuitka 4.4.4) into
+venv/ if missing, builds fresh binaries into release/<version>/<platform>/,
+writes Nuitka reports to outputs/build_nuitka/<platform>/, and regenerates
+SHA256SUMS. Run "git lfs install" once per clone before committing rebuilt
+binaries so generate goes through LFS.
 
 Nuitka does not cross-compile. All-platform releases are built by the GitHub
 Actions workflow .github/workflows/release.yml on native runners
