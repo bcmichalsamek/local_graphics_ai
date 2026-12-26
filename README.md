@@ -268,4 +268,4 @@ MIT — see [LICENSE](LICENSE).
 
 ## Author
 
-Tony — Local Graphics AI Project
+Bc. Michal Samek, bc.michal.samek+that-strange-a+gmail+dot+com
