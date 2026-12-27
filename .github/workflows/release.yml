@@ -1,3 +1,4 @@
+
 name: Release Binaries
 
 on:
@@ -13,23 +14,22 @@ jobs:
   build:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
+
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: linux-amd64
             os: ubuntu-22.04
-          - platform: win64
+          - platform: windows-amd64
             os: windows-latest
-          - platform: linux-rpi
+          - platform: linux-arm64
             os: ubuntu-24.04-arm
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Binaries are rebuilt on each native runner, so no need to download
-          # the Git LFS copy of generate just to overwrite it below.
           lfs: false
 
       - name: Set up Python 3.11
@@ -48,17 +48,20 @@ jobs:
         shell: bash
         run: |
           python -m venv venv
+
           if [ -d venv/Scripts ]; then
-            PY="venv/Scripts/python"
+            PY="venv/Scripts/python.exe"
           else
             PY="venv/bin/python"
           fi
+
           "$PY" -m pip install --upgrade pip
-          # CPU-only build: use PyTorch's CPU wheel index (on x86_64 this
-          # selects 2.4.1+cpu; on aarch64 it selects the native 2.4.1 wheel).
+
+          # CPU-only PyTorch, native wheel for runner architecture.
           "$PY" -m pip install --disable-pip-version-check \
             --index-url https://download.pytorch.org/whl/cpu \
             "torch==2.4.1"
+
           "$PY" -m pip install --disable-pip-version-check \
             "numpy<2" \
             "diffusers==0.36.0" \
@@ -88,24 +91,43 @@ jobs:
           import zipfile
           from pathlib import Path
 
-          version = Path("tui_core.py").read_text().split('VERSION = "', 1)[1].split('"', 1)[0]
+          version = (
+              Path("tui_core.py")
+              .read_text(encoding="utf-8")
+              .split('VERSION = "', 1)[1]
+              .split('"', 1)[0]
+          )
+
           platform = os.environ["PLATFORM"]
           src = Path("release") / version / platform
           out_dir = Path("artifacts")
           out_dir.mkdir(parents=True, exist_ok=True)
-          files = sorted(p for p in src.iterdir() if p.is_file())
 
-          if platform == "win64":
-              archive = out_dir / ("local-graphics-ai-%s-%s.zip" % (version, platform))
-              with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+          if not src.is_dir():
+              raise SystemExit(f"Missing build directory: {src}")
+
+          files = sorted(p for p in src.rglob("*") if p.is_file())
+
+          if not files:
+              raise SystemExit(f"No release files found in {src}")
+
+          if platform == "windows-amd64":
+              archive = out_dir / f"local-graphics-ai-{version}-{platform}.zip"
+
+              with zipfile.ZipFile(
+                  archive, "w", zipfile.ZIP_DEFLATED
+              ) as zf:
                   for path in files:
-                      zf.write(path, path.name)
+                      zf.write(path, path.relative_to(src))
           else:
-              archive = out_dir / ("local-graphics-ai-%s-%s.tar.gz" % (version, platform))
+              archive = out_dir / f"local-graphics-ai-{version}-{platform}.tar.gz"
+
               with tarfile.open(archive, "w:gz") as tf:
                   for path in files:
-                      tf.add(path, arcname=path.name)
-          print("Created", archive)
+                      tf.add(path, arcname=path.relative_to(src))
+
+          print(f"Created {archive}")
+          print(f"Included {len(files)} files")
           PY
 
       - name: Upload build artifact
@@ -114,12 +136,14 @@ jobs:
           name: binaries-${{ matrix.platform }}
           path: artifacts/*
           if-no-files-found: error
+          retention-days: 7
 
   release:
     name: Publish GitHub Release
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -134,11 +158,27 @@ jobs:
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+
           if [ -f "doc/release_${VERSION}.txt" ]; then
             cp "doc/release_${VERSION}.txt" release_body.md
           else
             echo "Release ${GITHUB_REF_NAME}" > release_body.md
           fi
+
+      - name: Verify release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ls -lh artifacts/
+
+          for platform in linux-amd64 windows-amd64 linux-arm64; do
+            count=$(find artifacts -maxdepth 1 -type f -name "*-${platform}.*" | wc -l)
+            if [ "$count" -ne 1 ]; then
+              echo "Expected exactly one archive for $platform, found $count"
+              exit 1
+            fi
+          done
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
