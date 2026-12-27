@@ -1,143 +1,188 @@
-#!/usr/bin/env bash
-# Build standalone release binaries with Nuitka (Python -> C -> native ELF/PE).
-#
-# Supported targets (build on the target OS/arch; Nuitka does not cross-compile):
-#   linux-amd64   Linux x86_64
-#   win64         Windows x86_64 (.exe)
-#   linux-rpi     Linux ARM64 / aarch64 (Raspberry Pi OS 64-bit)
-set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-cd "$ROOT"
+name: Release Binaries
 
-detect_platform() {
-  local os arch
-  os="$(uname -s)"
-  arch="$(uname -m)"
-  case "$os" in
-    MINGW*|MSYS*|CYGWIN*) echo "win64" ;;
-    Linux*)
-      case "$arch" in
-        x86_64|amd64) echo "linux-amd64" ;;
-        aarch64|arm64) echo "linux-rpi" ;;
-        armv7l|armv6l) echo "linux-rpi-armv7" ;;
-        *) echo "linux-$arch" ;;
-      esac
-      ;;
-    Darwin*)
-      case "$arch" in
-        arm64) echo "macos-arm64" ;;
-        *) echo "macos-$arch" ;;
-      esac
-      ;;
-    *) echo "unknown-$(echo "$os" | tr '[:upper:]' '[:lower:]')-$arch" ;;
-  esac
-}
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
 
-PLATFORM="${PLATFORM:-$(detect_platform)}"
-VENV="${VENV:-$ROOT/venv}"
+permissions:
+  contents: write
 
-case "$PLATFORM" in
-  win64)
-    VENV_BIN="$VENV/Scripts"
-    EXE=".exe"
-    IS_WINDOWS=1
-    ;;
-  *)
-    VENV_BIN="$VENV/bin"
-    EXE=""
-    IS_WINDOWS=0
-    ;;
-esac
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
 
-PY="$VENV_BIN/python$EXE"
-PIP="$VENV_BIN/pip$EXE"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-amd64
+            os: ubuntu-22.04
+          - platform: windows-amd64
+            os: windows-latest
+          - platform: linux-arm64
+            os: ubuntu-24.04-arm
 
-if [ ! -x "$PY" ]; then
-  echo "Missing venv at $VENV. Run: ./install.sh install all" >&2
-  exit 1
-fi
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: false
 
-# Nuitka build dependencies (bundled into the venv, not required at runtime).
-if ! "$PY" -c "import nuitka, ordered_set, zstandard" >/dev/null 2>&1; then
-  echo "Installing Nuitka build dependencies into venv..."
-  "$PIP" install --disable-pip-version-check \
-    "nuitka==4.4.4" "ordered-set==4.1.0" "zstandard==0.23.0"
-fi
-if [ "$IS_WINDOWS" = "0" ] && ! command -v "$VENV_BIN/patchelf" >/dev/null 2>&1; then
-  echo "Installing patchelf into venv..."
-  "$PIP" install --disable-pip-version-check "patchelf==0.19.3.0"
-fi
-if [ "$IS_WINDOWS" = "0" ]; then
-  export PATH="$VENV_BIN:$PATH"
-fi
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-VERSION="$("$PY" -c 'import tui_core; print(tui_core.VERSION)')"
-OUT="$ROOT/release/$VERSION/$PLATFORM"
-BUILD="$ROOT/outputs/build_nuitka/$PLATFORM"
-mkdir -p "$OUT" "$BUILD"
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ make patchelf ffmpeg
 
-SCRIPTS=(generate manage tui term_image)
-FILES=()
+      - name: Create venv and install dependencies
+        shell: bash
+        run: |
+          python -m venv venv
 
-# Nuitka onefile does not bundle .dist-info directories automatically. Packages
-# such as diffusers, transformers, accelerate and torch read package versions
-# through importlib.metadata at import time, so include the metadata for the
-# distributions they depend on. (metadata must only be requested for packages
-# whose modules are actually part of that binary)
-metadata_args_for() {
-  case "$1" in
-    generate)
-      printf '%s\n' \
-        accelerate anyio certifi charset-normalizer diffusers exceptiongroup \
-        filelock fsspec h11 hf-xet httpcore httpx huggingface_hub idna Jinja2 \
-        MarkupSafe mpmath networkx numpy packaging pillow psutil Pygments \
-        PyYAML regex requests rich safetensors sentencepiece sniffio sympy \
-        tokenizers torch tqdm transformers typing_extensions urllib3 zstandard
-      ;;
-    manage)
-      printf '%s\n' \
-        certifi charset-normalizer filelock hf-xet huggingface_hub idna numpy \
-        pillow PyYAML requests tqdm typing_extensions urllib3 zstandard
-      ;;
-    *)
-      ;;
-  esac
-}
+          if [ -d venv/Scripts ]; then
+            PY="venv/Scripts/python.exe"
+          else
+            PY="venv/bin/python"
+          fi
 
-for name in "${SCRIPTS[@]}"; do
-  echo "=== Building $name (v$VERSION, $PLATFORM) ==="
-  NUITKA_ARGS=(
-    --onefile
-    --output-dir="$BUILD"
-    --output-filename="$name"
-    --remove-output
-    --assume-yes-for-downloads
-    --report="$BUILD/${name}-report.xml"
-  )
-  while IFS= read -r dist; do
-    [ -n "$dist" ] && NUITKA_ARGS+=("--include-distribution-metadata=$dist")
-  done < <(metadata_args_for "$name")
-  "$PY" -m nuitka "${NUITKA_ARGS[@]}" "$name.py"
-  cp "$BUILD/$name$EXE" "$OUT/$name$EXE"
-  FILES+=("$name$EXE")
-done
+          "$PY" -m pip install --upgrade pip
 
-(
-  cd "$OUT"
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "${FILES[@]}" > SHA256SUMS
-  else
-    "$PY" - "${FILES[@]}" <<'PY'
-import hashlib, sys
-lines = []
-for name in sys.argv[1:]:
-    with open(name, "rb") as f:
-        lines.append("%s  %s" % (hashlib.sha256(f.read()).hexdigest(), name))
-with open("SHA256SUMS", "w", encoding="utf-8") as f:
-    f.write("\n".join(lines) + "\n")
-PY
-  fi
-  echo "Built release v$VERSION ($PLATFORM) in $OUT:"
-  ls -lh "${FILES[@]}" SHA256SUMS
-)
+          # CPU-only PyTorch, native wheel for runner architecture.
+          "$PY" -m pip install --disable-pip-version-check \
+            --index-url https://download.pytorch.org/whl/cpu \
+            "torch==2.4.1"
+
+          "$PY" -m pip install --disable-pip-version-check \
+            "numpy<2" \
+            "diffusers==0.36.0" \
+            "transformers==4.46.3" \
+            "accelerate==1.0.1" \
+            "pillow==10.4.0" \
+            "huggingface_hub==0.36.2" \
+            "sentencepiece==0.2.0" \
+            "safetensors==0.5.3" \
+            tqdm \
+            "textual==6.2.1"
+
+      - name: Build release binaries
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: bash build_release.sh
+
+      - name: Package release archive
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          python - <<'PY'
+          import os
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          version = (
+              Path("tui_core.py")
+              .read_text(encoding="utf-8")
+              .split('VERSION = "', 1)[1]
+              .split('"', 1)[0]
+          )
+
+          platform = os.environ["PLATFORM"]
+          src = Path("release") / version / platform
+          out_dir = Path("artifacts")
+          out_dir.mkdir(parents=True, exist_ok=True)
+
+          if not src.is_dir():
+              raise SystemExit(f"Missing build directory: {src}")
+
+          files = sorted(p for p in src.rglob("*") if p.is_file())
+
+          if not files:
+              raise SystemExit(f"No release files found in {src}")
+
+          if platform == "windows-amd64":
+              archive = out_dir / f"local-graphics-ai-{version}-{platform}.zip"
+
+              with zipfile.ZipFile(
+                  archive, "w", zipfile.ZIP_DEFLATED
+              ) as zf:
+                  for path in files:
+                      zf.write(path, path.relative_to(src))
+          else:
+              archive = out_dir / f"local-graphics-ai-{version}-{platform}.tar.gz"
+
+              with tarfile.open(archive, "w:gz") as tf:
+                  for path in files:
+                      tf.add(path, arcname=path.relative_to(src))
+
+          print(f"Created {archive}")
+          print(f"Included {len(files)} files")
+          PY
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.platform }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Prepare release notes
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+
+          if [ -f "doc/release_${VERSION}.txt" ]; then
+            cp "doc/release_${VERSION}.txt" release_body.md
+          else
+            echo "Release ${GITHUB_REF_NAME}" > release_body.md
+          fi
+
+      - name: Verify release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ls -lh artifacts/
+
+          for platform in linux-amd64 windows-amd64 linux-arm64; do
+            count=$(find artifacts -maxdepth 1 -type f -name "*-${platform}.*" | wc -l)
+            if [ "$count" -ne 1 ]; then
+              echo "Expected exactly one archive for $platform, found $count"
+              exit 1
+            fi
+          done
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_body.md
+          files: artifacts/*
+          fail_on_unmatched_files: true
