@@ -42,7 +42,7 @@ class TuiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(app.query_one("#gen-generate").label, "Generate")
                 self.assertEqual(
                     app.query_one("#workspaces").get_tab("gen").label,
-                    "Simple image generator",
+                    "Image",
                 )
                 await pilot.press("ctrl+l")
                 await pilot.pause()

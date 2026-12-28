@@ -11,15 +11,18 @@ CPU-friendly AI image generation using Stable Diffusion.
 1.  TOOLS
 ==============================================================================
 
-  generate.py   Text-to-image, image-to-image, inpainting, and video
-                generation via Stable Diffusion. Runs entirely on CPU.
+  generate.py   Text-to-image, image-to-image, inpainting, video, and comic
+                panel batch generation via Stable Diffusion. Runs on CPU.
 
   manage.py     Search, install, uninstall, list, and inspect HuggingFace
                 models and LoRA adapters. See doc/manage.txt for details.
 
-  tui.py        Textual terminal UI with switchable workspaces, CS/EN/PL
-                interface, async generation, and terminal image previews.
-                See doc/tui.txt for details.
+  tui.py        Textual terminal UI with four Zen workspaces (Image,
+                Image->Image, Comic, Video), CS/EN/PL interface, async
+                generation, and terminal image previews. See doc/tui.txt.
+
+  comic_core.py Comic storyboard planning, panel layouts, caption/speech
+                lettering, and portrait page composition.
 
   term_image.py Standalone terminal image renderer: ANSI truecolor, caca,
                 kitty graphics, iTerm2 inline images, and sixel.
@@ -136,6 +139,7 @@ Examples:
   python generate.py "make it oil painting" --mode img2img --init-image photo.jpg
   python generate.py "replace car with bike" --mode inpaint --init-image scene.jpg --mask mask.png
   python generate.py "animation" --frames 12 --morph "getting closer" --fps 8 --output video.mp4
+  python generate.py "comic panels" --panel-prompts job.json --output outputs/comic/page.png
 
 Key options:
   --mode        Pipeline: generate, img2img, inpaint (default: generate)
@@ -155,6 +159,7 @@ Key options:
   --morph       Text appended each frame for animation
   --fps         Video framerate (default: 8)
   --anim        Animation method: frames (slideshow, default) or animdiff (AnimateDiff, smooth)
+  --panel-prompts JSON file with panel prompts for comic batch generation
   --upscale     Upscale output by Nx using Lanczos (e.g. --upscale 2)
   --lora        LoRA adapter path or HF repo ID
   --lora-scale  LoRA blend strength (0-1, default 0.8)
@@ -168,16 +173,28 @@ See doc/usage.txt for complete documentation.
 
   ./venv/bin/python tui.py --lang cs
 
-Two workspaces: Simple image generator and Simple image2image.
-Languages: Czech, English, Polish.
-Minimal controls: preset, prompt, negative prompt, size, model, steps
-(+ init image and strength for img2img).
+Four Zen workspaces:
+  Image          text-to-image with prompt, preset, size, model, steps
+  Image->Image   img2img with input image and strength
+  Comic          story idea -> portrait comic page (panel count/preset;
+                 optional script, layout, captions/speech in Advanced)
+  Video          prompt -> short .mp4 (gentle frames/morph by default;
+                 Smooth AnimateDiff is an explicit option)
 
-  Ctrl+1 / Ctrl+2   switch workspace
-  Ctrl+L            cycle language
-  Ctrl+R            cycle terminal renderer
-  Ctrl+P            render current image with the native terminal protocol
-  Ctrl+Q            quit
+Languages: Czech, English, Polish.
+
+  Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4   switch workspace
+  Ctrl+L                              cycle language
+  Ctrl+R                              cycle terminal renderer
+  Ctrl+P                              render current image with native protocol
+  Ctrl+Q                              quit
 
 Terminal preview supports ANSI truecolor, caca/chafa, kitty graphics, iTerm2
-inline images, and sixel. See doc/tui.txt for details.
+inline images, and sixel. Video preview cycles through generated frames.
+Comic panels are generated in one model load via `generate.py
+--panel-prompts`, then composed into page.png with captions/speech bubbles.
+
+Video output must use a video extension such as .mp4; stale frames are
+removed before each run and a failed ffmpeg stitch keeps the frames and exits
+non-zero. Terminal demo GIF captures live in webimg/ (see README.md and
+webimg/README.md). See doc/tui.txt for details.

@@ -3,8 +3,8 @@ Generate images from text prompts using Stable Diffusion (CPU-friendly)
 manage.py — companion tool for managing HuggingFace models and LoRAs.
 See doc/manage.txt for full documentation.
 
-tui.py — Textual terminal UI (CS/EN/PL) with switchable workspaces and
-terminal image previews. See doc/tui.txt for full documentation.
+tui.py — Textual terminal UI (CS/EN/PL) with four Zen workspaces (Image,
+Image->Image, Comic, Video) and terminal image previews.  See doc/tui.txt.
 
 term_image.py — standalone ANSI/caca/kitty/iTerm2/sixel image renderer.
 
@@ -26,9 +26,12 @@ Examples:
   python generate.py "oil painting" --style fantasy
   python generate.py "make it oil painting" --mode img2img --init-image photo.jpg --strength 0.6
   python generate.py "replace car with bike" --mode inpaint --init-image scene.jpg --mask mask.png
+  python generate.py "a paper boat" --frames 8 --morph "gentle movement, slight motion" --output boat.mp4
+  python generate.py "comic panels" --panel-prompts job.json --output outputs/comic/page.png
   python tui.py --lang cs
   python tui.py --lang en --renderer caca
   python term_image.py image.png --renderer ansi
+  # Terminal demo GIF captures live in webimg/ (see webimg/README.md).
 
 
 Recommended models (best quality-to-speed for CPU):
@@ -79,6 +82,9 @@ optional arguments:
                          Fantasy/artistic fast Fast, decent quality (default)
                          big SDXL high-res big2 PixArt-Sigma big3 Kandinsky 3.1
   --output OUTPUT       Output filename
+  --panel-prompts PANEL_PROMPTS
+                        JSON file with panel prompts for comic batch
+                        generation
   --model MODEL         HuggingFace model ID (default: segmind/tiny-sd)
   --steps STEPS         Inference steps (default: 25, range: 10-50)
   --guidance GUIDANCE   Guidance scale (default: 7.0, range: 1-15)

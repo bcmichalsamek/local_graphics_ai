@@ -20,12 +20,27 @@ compiled with Nuitka.
 - **Image-to-image** and **inpainting** (`--mode img2img` / `inpaint`)
 - **Style presets** — `fast`, `realistic`, `anime`, `fantasy`, `porn`, `big` (SDXL), `big2` (PixArt-Sigma), `big3` (Kandinsky 3.1)
 - **LoRA adapters** — character/style/pose LoRAs from HuggingFace or local files
-- **Video / animation** — `--frames` slideshow mode with prompt morphing, or `--anim animdiff` for AnimateDiff motion (SD 1.x)
+- **Video / animation** — `.mp4` output (with extension validation), CPU-friendly `frames` mode for gentle motion/morphing by default, and explicit `--anim animdiff` for smooth AnimateDiff motion (SD 1.x)
+- **Comic pages** — one portrait page from a story idea: smart panel prompts/layouts (1, 2, 3, 4, or 6 panels), optional captions/speech bubbles, and `--panel-prompts job.json` batch generation that reuses one model load
 - **Upscaling** (`--upscale N`), seeds, negative prompts, custom sizes
-- **Textual TUI** (`tui.py`) — two workspaces (txt2img, img2img), CS/EN/PL UI, async generation, cancellation, live preview
+- **Textual TUI** (`tui.py`) — four Zen workspaces (`Image`, `Image→Image`, `Comic`, `Video`), CS/EN/PL UI, async generation, cancellation, live preview, and frame-cycling video previews
 - **Terminal renderer** (`term_image.py`) — ANSI truecolor, caca/chafa, kitty graphics, iTerm2 inline images, sixel
 - **Model manager** (`manage.py`) — search, install, list, inspect, remove HuggingFace models and LoRAs
 - **Standalone binaries** — `generate`, `manage`, `tui`, `term_image` compiled with Nuitka for Linux x86_64, Windows x86_64, and Linux ARM64 (Raspberry Pi OS 64-bit)
+
+## Screenshots and demos
+
+Terminal demo GIFs live in [`webimg/`](webimg/). Use these filenames when
+adding captures so the documentation stays in sync:
+
+| Demo | File | Shows |
+|------|------|-------|
+| TUI tour | `webimg/tui-demo.gif` | The four-tab Textual UI: `Image`, `Image→Image`, `Comic`, and `Video` |
+| CLI workflow | `webimg/cli-demo.gif` | `generate.py` image/video output and `--panel-prompts` comic batch generation |
+| Terminal caca | `webimg/caca-demo.gif` | `--renderer caca` previews in the TUI and `term_image.py --renderer caca` |
+| Image viewer | `webimg/image-viewer-demo.gif` | `term_image.py` and TUI `Ctrl+P` native terminal image viewing (ANSI/kitty/iTerm2/sixel) |
+
+See [`webimg/README.md`](webimg/README.md) for suggested recording commands.
 
 ## Prebuilt binaries (v0.2.0+)
 
@@ -140,15 +155,58 @@ python manage.py search lora "character"
 python manage.py install lora some/lora-repo
 ```
 
+### Comic pages
+
+The TUI **Comic** tab is the quickest way to make a one-page comic: enter a
+story idea, pick a panel count, and optionally expand **Advanced** for a
+layout, per-panel script, captions/speech bubbles, model, steps, negative
+prompt, and seed. The TUI writes `comic.json` and `job.json`, generates all
+panels with one model load, and composes `page.png`.
+
+For scripted panel generation, pass a JSON job file to `generate.py`:
+
+```json
+{
+  "prompts": [
+    "wide establishing shot of a small robot finding a lost star",
+    "dramatic close-up as the robot lifts the star",
+    "calm resolution, star glowing above the robot's home"
+  ],
+  "seed": 123456
+}
+```
+
+```bash
+python generate.py "comic panels" --panel-prompts job.json \
+  --output outputs/comic/page.png --style anime --size 512x512
+```
+
+With an image extension such as `--output outputs/comic/page.png`, panels are
+saved as `panel_01.png`, `panel_02.png`, ... in that directory. With a
+directory-style output path, panels are saved into that directory instead.
+The TUI's `comic_core.py` helper then lays out the panels, draws optional
+caption boxes/speech bubbles, and writes the 1024×1536 portrait page.
+
 ### Video / animation
 
 ```bash
-# Slideshow frames with prompt progression (all models)
-python generate.py "dancing character" --frames 16 --morph "turning around" --fps 8 --output dance.mp4
+# CPU-friendly frames mode with gentle prompt morphing (all models)
+python generate.py "dancing character" --frames 16 \
+  --morph "gentle movement, slight motion" --fps 8 --output dance.mp4
 
 # Smooth motion with AnimateDiff (SD 1.x models)
 python generate.py "dancing character" --anim animdiff --frames 16 --fps 8 --output dance.mp4
 ```
+
+Video output must use a video extension such as `.mp4`. Stale `frame_*.png`
+files are removed before each run, parent directories are created
+automatically, and a failed `ffmpeg` stitch exits non-zero while keeping the
+generated frames.
+
+In the TUI **Video** tab, the default is CPU-friendly `Gentle change`
+(frames mode with a gentle morph phrase); `Smooth (AnimateDiff)` is an
+explicit option for SD 1.x presets. After stitching, the preview cycles
+through the generated frames.
 
 ### Terminal UI
 
@@ -156,6 +214,9 @@ python generate.py "dancing character" --anim animdiff --frames 16 --fps 8 --out
 python tui.py --lang en
 ./release/0.2.0/linux-x86_64/tui --lang en
 ```
+
+Tabs: `Image`, `Image→Image`, `Comic`, `Video` — switch with the tabs or
+`Ctrl+1`..`Ctrl+4`.
 
 ### Terminal image preview
 
@@ -233,6 +294,7 @@ is pushed (or via manual `workflow_dispatch`):
 - [`doc/model_types.txt`](doc/model_types.txt) — supported model families
 - [`doc/changelog.txt`](doc/changelog.txt) — version history
 - [`doc/release_0.2.0.txt`](doc/release_0.2.0.txt) — 0.2.0 release notes
+- [`webimg/README.md`](webimg/README.md) — suggested terminal GIF captures
 - [`readme.txt`](readme.txt) — classic plain-text documentation
 
 ## Project structure
@@ -241,14 +303,16 @@ is pushed (or via manual `workflow_dispatch`):
 .
 ├── generate.py          # Image/video generation CLI
 ├── manage.py            # HuggingFace model/LoRA manager
-├── tui.py               # Textual terminal UI
+├── tui.py               # Textual terminal UI (Image, Image→Image, Comic, Video)
 ├── tui_core.py          # Shared presets, validation, command builder
+├── comic_core.py        # Comic storyboard, layouts, batch job, page composition
 ├── i18n.py              # CS/EN/PL translations
 ├── term_image.py        # Terminal image renderer
 ├── install.sh           # Dependency installer
 ├── build_release.sh     # Nuitka standalone binary builder
 ├── release/             # Tracked release binaries + checksums (generate in Git LFS)
 ├── .gitattributes       # Git LFS rules for release/**/generate*
+├── webimg/              # Terminal demo GIF captures
 ├── doc/                 # Documentation
 ├── tests/               # Unit tests
 ├── .github/workflows/   # CI: tests + cross-platform release builds

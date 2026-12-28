@@ -1,6 +1,35 @@
 Changelog
 =========
 
+Unreleased
+  - New Zen-style Comic and Video tabs in tui.py, for four tabs total:
+    Image, Image->Image, Comic, Video (Ctrl+1..4).  Shared WorkspaceBase
+    refactor keeps preview/log/cancel/status behavior consistent.
+  - Comic tab (comic_core.py, no new dependencies): story idea expands into
+    storyboard beats and smart panel prompts; portrait 1024x1536 page
+    composition with auto layouts for 1/2/3/4/6 panels, optional per-panel
+    script, caption boxes and "say:" speech bubbles (art-only panels by
+    default) in a collapsed Advanced section.
+  - generate.py --panel-prompts job.json batch mode generates comic panels
+    in one model load with deterministic per-panel seeds.
+  - Video tab: CPU-friendly Gentle change (frames mode + gentle morph) and
+    8-frame defaults, optional Story change, and explicit Smooth
+    (AnimateDiff, SD 1.x only) in Advanced; live preview cycles through
+    generated frame_*.png files after stitching.
+  - Video backend fixes: require a video extension for --output (.mp4),
+    clean stale frame_*.png files before each run, create parent
+    directories, use subprocess.run for ffmpeg, and exit non-zero while
+    keeping frames when ffmpeg is missing or fails.
+  - tui_core.py: VideoParams/ComicParams, validation, command builders,
+    comic project/output path helpers, video_motion_config(), and
+    prepare_comic_generation().
+  - i18n.py: complete new UI/validation messages in cs/en/pl.
+  - Tests: added feature tests for Video/Comic core, batch mode, page
+    composition, four tabs/shortcuts, frame preview, and updated TUI tests.
+  - Docs: README/readme.txt/doc/tui.txt/doc/usage.txt updated; added tracked
+    webimg/ directory with capture guidance for TUI, CLI, caca, and
+    image-viewer terminal GIF demos.
+
 0.2.0  (2026-12-25)
   - First release with standalone release binaries: generate, manage, tui,
     and term_image compiled by Nuitka (Python -> C -> native ELF/PE, onefile),

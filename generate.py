@@ -1,7 +1,10 @@
 import argparse
-import sys
+import json
 import os
 import re
+import subprocess
+import sys
+
 from PIL import Image
 from diffusers import DiffusionPipeline, StableDiffusionImg2ImgPipeline, StableDiffusionInpaintPipeline, AnimateDiffPipeline, MotionAdapter
 import torch
@@ -102,6 +105,8 @@ parser.add_argument("--strength", type=float, default=0.7,
 parser.add_argument("--style", type=str, default=None, choices=list(STYLES.keys()),
                     help=f"Preset style (overrides --model/--unsafe). Choices:\n{STYLE_HELP}")
 parser.add_argument("--output", type=str, default="output.png", help="Output filename")
+parser.add_argument("--panel-prompts", type=str, default=None,
+                    help="JSON file with panel prompts for comic batch generation")
 parser.add_argument("--model", type=str, default="segmind/tiny-sd",
                     help="HuggingFace model ID (default: segmind/tiny-sd)")
 parser.add_argument("--steps", type=int, default=25,
@@ -133,7 +138,7 @@ parser.add_argument("--lora-scale", type=float, default=0.8,
                     help="LoRA blend strength (0-1, default: 0.8)")
 args = parser.parse_args()
 
-if not args.prompt or args.help:
+if args.help or (not args.prompt and not args.panel_prompts):
     print(USAGE)
     parser.print_help()
     sys.exit(0)
@@ -214,9 +219,76 @@ mask_image = None
 if args.mask:
     mask_image = Image.open(args.mask).convert("RGB").resize((args.width, args.height))
 
+if args.panel_prompts:
+    if args.mode != "generate":
+        print("Error: --panel-prompts requires --mode generate")
+        sys.exit(1)
+    try:
+        with open(args.panel_prompts, "r", encoding="utf-8") as handle:
+            job = json.load(handle)
+        prompts = [str(item) for item in job.get("prompts", [])]
+    except Exception as exc:
+        print(f"Error loading panel prompts '{args.panel_prompts}': {exc}")
+        sys.exit(1)
+    if not prompts:
+        print("Error: --panel-prompts file contains no prompts")
+        sys.exit(1)
+
+    if args.output.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp")):
+        panel_dir = os.path.dirname(args.output) or "."
+    else:
+        panel_dir = args.output
+    os.makedirs(panel_dir, exist_ok=True)
+    base_seed = job.get("seed")
+    batch_negative = truncate_for_clip(args.neg, pipe.tokenizer) if args.neg else None
+    total_panels = len(prompts)
+    for panel_index, raw_prompt in enumerate(prompts, start=1):
+        frame_prompt = truncate_for_clip(raw_prompt, pipe.tokenizer)
+        panel_generator = None
+        if base_seed is not None:
+            panel_generator = torch.Generator(device="cpu").manual_seed(
+                int(base_seed) + panel_index - 1
+            )
+        print(
+            f"PANEL {panel_index}/{total_panels}: "
+            f"\"{frame_prompt[:60]}{'...' if len(frame_prompt) > 60 else ''}\""
+        )
+        panel_kwargs = {
+            "prompt": frame_prompt,
+            "num_inference_steps": args.steps,
+            "guidance_scale": args.guidance,
+            "width": args.width,
+            "height": args.height,
+            "generator": panel_generator,
+        }
+        if batch_negative:
+            panel_kwargs["negative_prompt"] = batch_negative
+        image = pipe(**panel_kwargs).images[0]
+        panel_path = os.path.join(panel_dir, f"panel_{panel_index:02d}.png")
+        image.save(panel_path)
+        print(f"Saved panel {panel_index}/{total_panels} to {panel_path}")
+    print(f"Comic panels complete: {panel_dir}")
+    sys.exit(0)
+
 if is_video:
+    video_ext = os.path.splitext(args.output)[1].lower()
+    if video_ext in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+        print(
+            f"Error: video output '{args.output}' must use a video extension such as .mp4"
+        )
+        sys.exit(1)
     out_dir = os.path.splitext(args.output)[0]
     os.makedirs(out_dir, exist_ok=True)
+    # Remove stale frames so ffmpeg never stitches leftovers from a previous run.
+    for stale_name in os.listdir(out_dir):
+        if stale_name.startswith("frame_") and stale_name.endswith(".png"):
+            try:
+                os.remove(os.path.join(out_dir, stale_name))
+            except OSError:
+                pass
+    video_parent = os.path.dirname(args.output)
+    if video_parent:
+        os.makedirs(video_parent, exist_ok=True)
 
     if is_animdiff and type(base_pipe).__name__ != "StableDiffusionPipeline":
         print(f"AnimateDiff requires SD 1.x model, got {type(base_pipe).__name__}. Falling back to frames.")
@@ -279,12 +351,29 @@ if is_video:
         print(f"\nFrames saved to {out_dir}/")
 
     video_path = args.output
-    ret = os.system(f'ffmpeg -y -framerate {args.fps} -i {out_dir}/frame_%04d.png -c:v libx264 -pix_fmt yuv420p "{video_path}" 2>/dev/null')
-    if ret == 0:
+    frames_pattern = os.path.join(out_dir, "frame_%04d.png")
+    ffmpeg_cmd = [
+        "ffmpeg", "-y", "-framerate", str(args.fps), "-i", frames_pattern,
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", video_path,
+    ]
+    try:
+        result = subprocess.run(
+            ffmpeg_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+        )
+    except FileNotFoundError:
+        print("ffmpeg not found. Install it to stitch frames: apt install ffmpeg")
+        print(f"Frames saved to {out_dir}/")
+        sys.exit(1)
+    if result.returncode == 0 and os.path.isfile(video_path):
         print(f"Video saved to {video_path}")
-    else:
-        print(f"ffmpeg not found. Install it to stitch frames: apt install ffmpeg")
-    sys.exit(0)
+        sys.exit(0)
+    print("ffmpeg failed to stitch video frames.")
+    if result.stderr:
+        detail = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        if detail:
+            print(detail[-1])
+    print(f"Frames saved to {out_dir}/")
+    sys.exit(1)
 
 generator = None
 if args.seed is not None:
@@ -339,5 +428,8 @@ if args.upscale:
     print(f"Upscaling {image.size} → {new_size} ({args.upscale}x)")
     image = image.resize(new_size, Image.LANCZOS)
 
+output_parent = os.path.dirname(args.output)
+if output_parent:
+    os.makedirs(output_parent, exist_ok=True)
 image.save(args.output)
 print(f"Saved to {args.output}")

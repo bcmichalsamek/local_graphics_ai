@@ -3,7 +3,7 @@ LOCAL GRAPHICS AI — COMPLETE USAGE DOCUMENTATION
 ================================================================================
 
 Author: tony
-Date:   2026-07-09 (updated 2026-11-28)
+Date:   2026-07-09 (updated 2026-12-28)
 
 This covers every aspect of using the local_graphics_ai tool (generate.py),
 from basic image generation through advanced workflows, animation, and the
@@ -95,7 +95,17 @@ positional:
                   big3       kandinsky-community/kandinsky-3.1 (~7GB)
 
   --output      Output filename  (default: output.png)
-                In video mode the extension sets the container (.mp4).
+                In video mode the extension sets the container (.mp4) and
+                must be a video extension; stale frame_*.png files in the
+                matching frame directory are removed before each run.
+                In panel-batch mode, an image extension saves panels beside
+                that filename; a directory path saves panels inside it.
+
+  --panel-prompts JSON file with panel prompts for comic batch generation.
+                JSON shape: {"prompts": ["panel prompt 1", "..."],
+                "seed": 123}.  Generates panel_01.png, panel_02.png, ... in
+                one model load and exits; requires --mode generate.  Used by
+                the TUI Comic tab, which then composes the portrait page.
 
   --model       HuggingFace model ID  (default: segmind/tiny-sd)
 
@@ -340,6 +350,11 @@ Activated automatically when --frames > 1.
 
 This generates 12 independent frames (frame_0000.png … frame_0011.png) into
 a directory named "anim/", then uses ffmpeg to stitch them into anim.mp4.
+Parent directories are created automatically, stale frame_*.png files from
+previous runs are removed first, and --output must use a video extension
+(.mp4 etc.; image extensions are rejected).  If ffmpeg is missing or
+stitching fails, generate.py exits non-zero, prints the error, and keeps the
+frames in the directory.
 
 Result: a slideshow of variations on the same prompt. No motion, just
 different random seeds for each frame.
@@ -420,6 +435,29 @@ Limitations:
   • Frame count is flexible but typically 16–24 works best.
   • Not compatible with img2img or inpaint modes.
   • Falls back to frames mode if the loaded model is not SD 1.x.
+
+12.8  Comic pages and panel batch mode
+──────────────────────────────────────
+The TUI Comic tab (Ctrl+3) turns a short story idea into a single 1024×1536
+portrait comic page.  It expands the idea into story beats when no per-panel
+script is provided, writes comic.json and job.json into a project directory,
+and invokes generate.py once with --panel-prompts so every panel shares one
+model load.  It then composes the page with Pillow (comic_core.py), including
+optional caption boxes and "say:" speech bubbles.  Defaults are art-only
+panels; optional script, layout, captions, seed, steps, negative prompt, and
+model live in the collapsed Advanced section.
+
+Panel batch mode can also be driven from the CLI:
+
+  job.json:
+    {"prompts": ["wide establishing shot", "dramatic close-up"], "seed": 123}
+
+  python generate.py "comic panels" --panel-prompts job.json \
+    --output outputs/comic/page.png --style anime --size 512x512
+
+Panels are written as panel_01.png, panel_02.png, ... beside page.png (or
+inside the directory given by --output when no image extension is used).
+Panel seeds are base_seed + panel_index - 1 for reproducible stories.
 
 ===============================================================================
 13. COMMON WORKFLOWS
@@ -698,6 +736,10 @@ No automatic prompt improvement, synonym expansion, or LLM-based refinement.
   │    python generate.py "base prompt" --frames 12                     │
   │      --morph "getting closer" --fps 8 --output video.mp4            │
   │                                                                     │
+  │  COMIC PANELS (batch):                                              │
+  │    python generate.py --panel-prompts job.json                      │
+  │      --output outputs/comic/page.png --style anime                  │
+  │                                                                     │
   │  BEST SEED: loop and compare:                                       │
   │    for s in 1 10 50 100; do python generate.py "p" --seed $s ...    │
   │                                                                     │
@@ -721,19 +763,22 @@ No automatic prompt improvement, synonym expansion, or LLM-based refinement.
 17. APPENDIX: KEY CODE LINES
 ================================================================================
 
-All logic lives in a single 343-line file: generate.py
+Generation logic lives in generate.py; comic storyboarding/composition lives
+in comic_core.py, and TUI form/command logic lives in tui_core.py.  Search
+for the symbols below rather than relying on stale line numbers:
 
-  Parsing:         lines 22–28   (parse_size)
-  Styles:          lines 30–39   (STYLES dict)
-  Modes:           lines 94–95   (--mode argparse)
-  Video frames:    lines 253–277 (frames loop, morph string)
-  Video animdiff:  lines 225–252 (AnimateDiff pipeline)
-  Seed in video:   line 256      (frame_seed = args.seed + i)
-  Seed in single:  lines 289–291 (generator = manual_seed)
-  Unsafe bypass:   line 197      (pipe.safety_checker = None)
-  Pipeline init:   lines 174–190 (img2img / inpaint pipeline construction)
-  LoRA loading:    lines 199–206 (load_lora_weights / fuse_lora)
-  Upscale:         lines 336–340 (image.resize with Lanczos)
+  Parsing:         parse_size
+  Styles:          STYLES dict
+  Modes:           --mode argparse
+  Panel batch:     --panel-prompts block
+  Video frames:    "Generating {args.frames} frames"
+  Video animdiff:  MotionAdapter / AnimateDiffPipeline
+  Seed in video:   frame_seed = args.seed + i
+  Seed in single:  generator = manual_seed
+  Unsafe bypass:   pipe.safety_checker = None
+  Pipeline init:  img2img / inpaint pipeline construction
+  LoRA loading:    load_lora_weights / fuse_lora
+  Upscale:         image.resize with Lanczos
 
 ================================================================================
 18. TEXTUAL TUI
@@ -741,16 +786,27 @@ All logic lives in a single 343-line file: generate.py
 
   ./venv/bin/python tui.py --lang cs
 
-Two switchable workspaces (Ctrl+1 / Ctrl+2):
-  • Simple image generator
-  • Simple image2image
+Four Zen workspaces:
+  • Image           — text-to-image (Ctrl+1)
+  • Image->Image    — img2img with input image and strength (Ctrl+2)
+  • Comic           — story idea -> portrait comic page (Ctrl+3)
+  • Video           — prompt -> .mp4 with frame-cycling preview (Ctrl+4)
 
 UI languages: Czech (cs), English (en), Polish (pl).
-Minimal controls: preset, prompt, negative prompt, size, model, steps
-(+ init image and strength for img2img).
+Main controls: preset, prompt/prompt or story idea, size, plus workspace
+specific panel count / motion and length; optional advanced settings
+(script, layout, captions, morph, seed, steps, negative, model, FPS) live in
+collapsed Advanced sections.
+
+Comic defaults: art-only panels, 4 panels, automatic storyboard/layout,
+single 1024×1536 page.png.  Video defaults: CPU-friendly Gentle change
+(frames mode with gentle morph phrase) and 8 frames; Smooth (AnimateDiff) is
+an explicit option for SD 1.x presets.  Video output is .mp4; if ffmpeg is
+missing or fails, frames are kept and an error is shown.
 
 Terminal preview: ANSI truecolor, caca/chafa, kitty graphics, iTerm2 inline
-images, and sixel. See doc/tui.txt for the complete guide.
+images, and sixel.  Terminal demo GIF captures live in webimg/ (see
+webimg/README.md).  See doc/tui.txt for the complete guide.
 
 ================================================================================
 EOF
