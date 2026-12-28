@@ -5,7 +5,7 @@ Changelog
   - First release with standalone release binaries: generate, manage, tui,
     and term_image compiled by Nuitka (Python -> C -> native ELF/PE, onefile),
     built with build_release.sh into release/0.2.0/<platform>/ with
-    SHA256SUMS; release targets: linux-amd64, win64, linux-rpi (arm64).
+    SHA256SUMS; release targets: linux-x86_64, windows-x86_64, linux-arm64 (arm64).
   - Release binaries are tracked in git; generate (~236 MB) is stored with
     Git LFS via .gitattributes (release/**/generate*) and the smaller
     binaries remain regular git files.

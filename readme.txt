@@ -56,19 +56,20 @@ usual; video output still needs ffmpeg).
 
 Supported targets, built on native OS/arch runners:
 
-  linux-amd64   Linux x86_64              generate, manage, tui, term_image
-  win64         Windows x86_64            generate.exe, manage.exe, ...
-  linux-rpi     Linux ARM64 / aarch64     generate, manage, tui, term_image
-                (Raspberry Pi OS 64-bit)
+  linux-x86_64    Linux x86_64             generate, manage, tui, term_image
+  windows-x86_64  Windows x86_64           generate.exe, manage.exe, ...
+  linux-arm64     Linux ARM64 / aarch64    generate, manage, tui, term_image
+                  (Raspberry Pi OS 64-bit)
+  linux-armv7     Linux ARMv7              manual build only
 
 Built binaries are written to release/<version>/<platform>/ and tracked
 in git (release files are the only exception to the ignored directories):
 
-  release/0.2.0/linux-amd64/generate     generate.py CLI (~236 MB, Git LFS)
-  release/0.2.0/linux-amd64/manage       manage.py CLI
-  release/0.2.0/linux-amd64/tui          tui.py Textual TUI
-  release/0.2.0/linux-amd64/term_image   term_image.py renderer
-  release/0.2.0/linux-amd64/SHA256SUMS   checksums
+  release/0.2.0/linux-x86_64/generate     generate.py CLI (~236 MB, Git LFS)
+  release/0.2.0/linux-x86_64/manage       manage.py CLI
+  release/0.2.0/linux-x86_64/tui          tui.py Textual TUI
+  release/0.2.0/linux-x86_64/term_image   term_image.py renderer
+  release/0.2.0/linux-x86_64/SHA256SUMS   checksums
 
 The generate binary exceeds GitHub's 100 MB tracked-file limit, so
 release/**/generate* is stored with Git LFS (see .gitattributes). The three
@@ -76,9 +77,9 @@ smaller binaries and SHA256SUMS are regular git files.
 
 Getting the binaries:
 
-  - Download local-graphics-ai-0.2.0-linux-amd64.tar.gz,
-    local-graphics-ai-0.2.0-win64.zip, or
-    local-graphics-ai-0.2.0-linux-rpi.tar.gz from GitHub Releases.
+  - Download local-graphics-ai-0.2.0-linux-x86_64.tar.gz,
+    local-graphics-ai-0.2.0-windows-x86_64.zip, or
+    local-graphics-ai-0.2.0-linux-arm64.tar.gz from GitHub Releases.
   - Or clone with Git LFS installed first:
 
       git lfs install
@@ -92,14 +93,14 @@ Getting the binaries:
 
 Verify checksums after downloading or cloning:
 
-  cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
+  cd release/0.2.0/linux-x86_64 && sha256sum -c SHA256SUMS
 
-Examples (Linux amd64):
+Examples (Linux x86_64):
 
-  ./release/0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
-  ./release/0.2.0/linux-amd64/tui
-  ./release/0.2.0/linux-amd64/manage list model
-  ./release/0.2.0/linux-amd64/term_image --list-renderers
+  ./release/0.2.0/linux-x86_64/generate "a cat wearing a hat" --output cat.png
+  ./release/0.2.0/linux-x86_64/tui
+  ./release/0.2.0/linux-x86_64/manage list model
+  ./release/0.2.0/linux-x86_64/term_image --list-renderers
 
 Rebuild the binaries for the current platform with:
 

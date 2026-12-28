@@ -1,13 +1,11 @@
-
 #!/usr/bin/env bash
 # Build standalone release binaries with Nuitka (Python -> C -> native ELF/PE).
 #
 # Supported targets (build on the target OS/arch; Nuitka does not cross-compile):
-#   linux-amd64    Linux x86_64
-#   windows-amd64  Windows x86_64 (.exe)
-#   linux-arm64    Linux ARM64 / aarch64 (including Raspberry Pi OS 64-bit)
-#   linux-armv7    Linux ARMv7 (manual build only)
-
+#   linux-x86_64     Linux x86_64
+#   windows-x86_64   Windows x86_64 (.exe)
+#   linux-arm64      Linux ARM64 / aarch64 (including Raspberry Pi OS 64-bit)
+#   linux-armv7      Linux ARMv7 (manual build only)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -20,12 +18,12 @@ detect_platform() {
 
   case "$os" in
     MINGW*|MSYS*|CYGWIN*)
-      echo "windows-amd64"
+      echo "windows-x86_64"
       ;;
     Linux*)
       case "$arch" in
         x86_64|amd64)
-          echo "linux-amd64"
+          echo "linux-x86_64"
           ;;
         aarch64|arm64)
           echo "linux-arm64"
@@ -43,6 +41,9 @@ detect_platform() {
         arm64)
           echo "macos-arm64"
           ;;
+        x86_64|amd64)
+          echo "macos-x86_64"
+          ;;
         *)
           echo "macos-$arch"
           ;;
@@ -58,7 +59,7 @@ PLATFORM="${PLATFORM:-$(detect_platform)}"
 VENV="${VENV:-$ROOT/venv}"
 
 case "$PLATFORM" in
-  windows-amd64)
+  windows-x86_64)
     VENV_BIN="$VENV/Scripts"
     EXE=".exe"
     IS_WINDOWS=1
@@ -89,7 +90,7 @@ fi
 
 # Linux: ensure patchelf is available.
 if [ "$IS_WINDOWS" = "0" ]; then
-  if ! command -v patchelf >/dev/null 2>&1; then
+  if ! command -v patchelf >/dev/null 2>&1 && [ ! -x "$VENV_BIN/patchelf" ]; then
     echo "Installing patchelf into venv..."
     "$PY" -m pip install --disable-pip-version-check "patchelf==0.19.3.0"
   fi

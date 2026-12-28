@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/badge/release-v0.2.0-blue.svg)](https://github.com/bcmichalsamek/local-graphics-ai/releases)
 [![Python](https://img.shields.io/badge/python-3.8%2B-3776AB.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platforms-linux--amd64%20%7C%20win64%20%7C%20linux--rpi-lightgrey.svg)](#prebuilt-binaries)
+[![Platform](https://img.shields.io/badge/platforms-linux--x86_64%20%7C%20windows--x86_64%20%7C%20linux--arm64-lightgrey.svg)](#prebuilt-binaries)
 
 CPU-friendly local AI image and short-video generation using Stable Diffusion
 and HuggingFace Diffusers. Runs entirely on CPU — no GPU required (SDXL,
@@ -35,18 +35,18 @@ use into `~/.cache/huggingface/hub`.
 
 | Platform | Target | Runner | Files |
 |----------|--------|--------|-------|
-| `linux-amd64` | Linux x86_64 | `ubuntu-22.04` | `generate`, `manage`, `tui`, `term_image` |
-| `win64` | Windows x86_64 | `windows-latest` | `generate.exe`, `manage.exe`, `tui.exe`, `term_image.exe` |
-| `linux-rpi` | Linux ARM64 / aarch64 (Raspberry Pi OS 64-bit) | `ubuntu-24.04-arm` | `generate`, `manage`, `tui`, `term_image` |
+| `linux-x86_64` | Linux x86_64 | `ubuntu-22.04` | `generate`, `manage`, `tui`, `term_image` |
+| `windows-x86_64` | Windows x86_64 | `windows-latest` | `generate.exe`, `manage.exe`, `tui.exe`, `term_image.exe` |
+| `linux-arm64` | Linux ARM64 / aarch64 (Raspberry Pi OS 64-bit) | `ubuntu-24.04-arm` | `generate`, `manage`, `tui`, `term_image` |
 
 Tracked local builds live in `release/<version>/<platform>/` with
 `SHA256SUMS`. Cross-platform builds are produced by
 [`.github/workflows/release.yml`](.github/workflows/release.yml) on native
 runners (Nuitka does not cross-compile) and attached to GitHub Releases as:
 
-- `local-graphics-ai-0.2.0-linux-amd64.tar.gz`
-- `local-graphics-ai-0.2.0-win64.zip`
-- `local-graphics-ai-0.2.0-linux-rpi.tar.gz`
+- `local-graphics-ai-0.2.0-linux-x86_64.tar.gz`
+- `local-graphics-ai-0.2.0-windows-x86_64.zip`
+- `local-graphics-ai-0.2.0-linux-arm64.tar.gz`
 
 ### Download or clone with Git LFS
 
@@ -67,7 +67,7 @@ cd local-graphics-ai
 git lfs pull
 ```
 
-If `release/0.2.0/linux-amd64/generate` is a small text file starting with
+If `release/0.2.0/linux-x86_64/generate` is a small text file starting with
 `version https://git-lfs.github.com/spec/v1`, the LFS object was not fetched;
 run `git lfs install && git lfs pull` to materialize it. Without Git LFS the
 source and the three smaller binaries are still usable.
@@ -75,15 +75,15 @@ source and the three smaller binaries are still usable.
 Verify the downloads with the included checksums:
 
 ```bash
-cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
+cd release/0.2.0/linux-x86_64 && sha256sum -c SHA256SUMS
 ```
 
 ```bash
-# Linux amd64 examples
-./release/0.2.0/linux-amd64/generate "a cute Atari 8-bit game character" --output hero.png
-./release/0.2.0/linux-amd64/tui
-./release/0.2.0/linux-amd64/manage list model
-./release/0.2.0/linux-amd64/term_image --list-renderers
+# Linux x86_64 examples
+./release/0.2.0/linux-x86_64/generate "a cute Atari 8-bit game character" --output hero.png
+./release/0.2.0/linux-x86_64/tui
+./release/0.2.0/linux-x86_64/manage list model
+./release/0.2.0/linux-x86_64/term_image --list-renderers
 ```
 
 > Video output (`--frames` / `--anim animdiff`) still requires `ffmpeg` on
@@ -91,8 +91,9 @@ cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
 
 ## From source
 
-Requirements: Python 3.8+, ~10 GB disk for models, 4 GB+ RAM recommended
-(CPU-only works; larger model families need more RAM/GPU).
+Requirements: Python 3.8+ (CI tests Python 3.11 and 3.12), ~10 GB disk for
+models, 4 GB+ RAM recommended (CPU-only works; larger model families need
+more RAM/GPU).
 
 ```bash
 git clone https://github.com/bcmichalsamek/local-graphics-ai.git
@@ -153,7 +154,7 @@ python generate.py "dancing character" --anim animdiff --frames 16 --fps 8 --out
 
 ```bash
 python tui.py --lang en
-./release/0.2.0/linux-amd64/tui --lang en
+./release/0.2.0/linux-x86_64/tui --lang en
 ```
 
 ### Terminal image preview
@@ -195,8 +196,8 @@ python manage.py clean
 
 - Uses [Nuitka](https://nuitka.net/) to compile Python to C and then to a
   single native executable per CLI (`--onefile`).
-- Detects the current platform (`linux-amd64`, `win64`, `linux-rpi`) or
-  accepts `PLATFORM=<target>`.
+- Detects the current platform (`linux-x86_64`, `windows-x86_64`,
+  `linux-arm64`, `linux-armv7`) or accepts `PLATFORM=<target>`.
 - Installs build tools (`nuitka`, `ordered-set`, `zstandard`, `patchelf` on
   Linux) into `venv/` if missing.
 - Writes binaries and checksums to `release/<version>/<platform>/` and build
@@ -210,9 +211,9 @@ python manage.py clean
 All-platform CI builds run on native GitHub Actions runners when a `v*` tag
 is pushed (or via manual `workflow_dispatch`):
 
-- `ubuntu-22.04` → `linux-amd64`
-- `windows-latest` → `win64`
-- `ubuntu-24.04-arm` → `linux-rpi` (ARM64)
+- `ubuntu-22.04` → `linux-x86_64`
+- `windows-latest` → `windows-x86_64`
+- `ubuntu-24.04-arm` → `linux-arm64` (ARM64)
 
 > Building `generate` with Nuitka takes a long time (tens of minutes to a few
 > hours depending on CPU cores), so CI release runs are intentionally kept on

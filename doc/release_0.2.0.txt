@@ -22,7 +22,7 @@ release/0.2.0/<platform>/:
   term_image    Terminal image renderer (term_image.py)
   SHA256SUMS    SHA-256 checksums for the four binaries
 
-All files are tracked in git (the linux-amd64 build is in the repository)
+All files are tracked in git (the linux-x86_64 build is in the repository)
 and the platform archives are also attached to the GitHub Release. Because
 generate exceeds GitHub's 100 MB tracked-file limit, release/**/generate* is
 stored in Git LFS via .gitattributes; the other binaries are regular git
@@ -30,21 +30,23 @@ files.
 
 Platform targets and release archives:
 
-  linux-amd64   Linux x86_64 ELF        local-graphics-ai-0.2.0-linux-amd64.tar.gz
-  win64         Windows x86_64 .exe     local-graphics-ai-0.2.0-win64.zip
-  linux-rpi     Linux ARM64 / aarch64   local-graphics-ai-0.2.0-linux-rpi.tar.gz
-                (Raspberry Pi OS 64-bit)
+  linux-x86_64    Linux x86_64 ELF        local-graphics-ai-0.2.0-linux-x86_64.tar.gz
+  windows-x86_64  Windows x86_64 .exe     local-graphics-ai-0.2.0-windows-x86_64.zip
+  linux-arm64     Linux ARM64 / aarch64   local-graphics-ai-0.2.0-linux-arm64.tar.gz
+                  (Raspberry Pi OS 64-bit)
+  linux-armv7     Linux ARMv7 ELF         manual build only
+                  (32-bit Raspberry Pi OS)
 
 Nuitka does not cross-compile, so each target is built natively:
-  - linux-amd64: built locally on this Linux x86_64 host; also CI ubuntu-22.04
-  - win64: CI windows-latest
-  - linux-rpi: CI ubuntu-24.04-arm (native ARM64 runner)
+  - linux-x86_64: built locally on this Linux x86_64 host; also CI ubuntu-22.04
+  - windows-x86_64: CI windows-latest
+  - linux-arm64: CI ubuntu-24.04-arm (native ARM64 runner)
 CI workflow: .github/workflows/release.yml (push v* tag or workflow_dispatch);
 it builds all three platforms, creates tar.gz/zip archives, and attaches them
 to the GitHub Release.
 
 The binaries are built with Nuitka 4.4.4 (Python -> C -> native ELF/PE,
-onefile). The local linux-amd64 build used the project venv (Python 3.8.10,
+onefile). The local linux-x86_64 build used the project venv (Python 3.8.10,
 GCC 9.4.0, torch 2.4.1+cpu, diffusers 0.36.0, transformers 4.46.3,
 textual 6.2.1, pillow 10.4.0). CI builds use Python 3.11 with the same
 pinned dependency versions (CPU-only PyTorch wheels). They run without
@@ -55,14 +57,14 @@ bundle model weights. Models are still downloaded on demand to the standard
 HuggingFace cache (~/.cache/huggingface/hub). Video output still requires
 ffmpeg to be installed (used by generate.py to stitch frames).
 
-Example usage (linux-amd64):
+Example usage (linux-x86_64):
 
-  ./release/0.2.0/linux-amd64/generate "a cat wearing a hat" --output cat.png
-  ./release/0.2.0/linux-amd64/generate "fantasy landscape" --style fantasy
-  ./release/0.2.0/linux-amd64/tui
-  ./release/0.2.0/linux-amd64/manage list model
-  ./release/0.2.0/linux-amd64/manage search lora "character"
-  ./release/0.2.0/linux-amd64/term_image --list-renderers
+  ./release/0.2.0/linux-x86_64/generate "a cat wearing a hat" --output cat.png
+  ./release/0.2.0/linux-x86_64/generate "fantasy landscape" --style fantasy
+  ./release/0.2.0/linux-x86_64/tui
+  ./release/0.2.0/linux-x86_64/manage list model
+  ./release/0.2.0/linux-x86_64/manage search lora "character"
+  ./release/0.2.0/linux-x86_64/term_image --list-renderers
 
 The compiled TUI detects it is running as a frozen binary and launches the
 sibling compiled `generate` binary instead of `python generate.py`.
@@ -82,20 +84,20 @@ Getting binaries without building:
       cd local-graphics-ai
       git lfs pull
 
-If release/0.2.0/linux-amd64/generate is a tiny text pointer beginning with
+If release/0.2.0/linux-x86_64/generate is a tiny text pointer beginning with
 "version https://git-lfs.github.com/spec/v1", run git lfs install and
 git lfs pull to download the real binary.
 
 Verify checksums:
 
-  cd release/0.2.0/linux-amd64 && sha256sum -c SHA256SUMS
+  cd release/0.2.0/linux-x86_64 && sha256sum -c SHA256SUMS
 
 Reproduce the release binaries for the current platform with:
 
   ./build_release.sh
 
 The script:
-  - detects platform (linux-amd64, win64, linux-rpi) or uses PLATFORM=...
+  - detects platform (linux-x86_64, windows-x86_64, linux-arm64) or uses PLATFORM=...
   - creates/uses venv/ (from ./install.sh install all or CI setup)
   - installs pinned Nuitka build dependencies into the venv if missing
     (nuitka 4.4.4, ordered-set, zstandard, patchelf on Linux)
@@ -113,9 +115,9 @@ release/<version>/<platform>/generate is listed.
 
 All platforms are built by .github/workflows/release.yml on push of a v*
 tag (or manual workflow_dispatch). Release archives:
-  local-graphics-ai-0.2.0-linux-amd64.tar.gz
-  local-graphics-ai-0.2.0-win64.zip
-  local-graphics-ai-0.2.0-linux-rpi.tar.gz
+  local-graphics-ai-0.2.0-linux-x86_64.tar.gz
+  local-graphics-ai-0.2.0-windows-x86_64.zip
+  local-graphics-ai-0.2.0-linux-arm64.tar.gz
 
 
 ------------------------------------------------------------------------------
@@ -131,8 +133,8 @@ tag (or manual workflow_dispatch). Release archives:
   - New tui_core.py: shared preset/validation/command helpers; frozen-binary
     support so compiled TUI calls sibling compiled generate binary.
   - First standalone release binaries for all four CLIs via build_release.sh,
-    with cross-platform CI release builds for win64, linux-amd64 and
-    linux-rpi (arm64) in .github/workflows/release.yml.
+    with cross-platform CI release builds for windows-x86_64, linux-x86_64 and
+    linux-arm64 (arm64) in .github/workflows/release.yml.
   - install.sh: tui target and textual dependency.
   - manage.py: list filters model/lora and detects modern LoRA repos.
   - Documentation updates: binary release instructions in readme.txt and
@@ -145,9 +147,9 @@ tag (or manual workflow_dispatch). Release archives:
 ------------------------------------------------------------------------------
 
   - Unit tests: 20 passing (tests/test_core.py, tests/test_tui.py).
-  - Checksums verified with: cd release/0.2.0/linux-amd64 &&
+  - Checksums verified with: cd release/0.2.0/linux-x86_64 &&
     sha256sum -c SHA256SUMS
-  - Linux amd64 binaries smoke-tested:
+  - Linux x86_64 binaries smoke-tested:
       generate --help
       generate "a tiny red cube" --model segmind/tiny-sd --steps 1
                --size 64x64 --output test.png
@@ -155,7 +157,7 @@ tag (or manual workflow_dispatch). Release archives:
       manage list model
       tui --help / TUI startup
       term_image --list-renderers and ANSI render
-  - win64 and linux-rpi binaries are built by CI on native runners and
+  - windows-x86_64 and linux-arm64 binaries are built by CI on native runners and
     attached to the GitHub Release for the v0.2.0 tag.
   - Generated media and local working directories remain untracked
     (outputs/, output/, project/, work/, input/, local/).

@@ -49,5 +49,6 @@ source checkout works without `git lfs pull` for normal development.
 8. Push branch and tags: `git push origin master --tags` (the LFS pre-push
    hook uploads the `generate` object with the branch push). If needed,
    explicitly upload with `git lfs push --all origin`.
-9. The GitHub Actions release workflow builds `linux-amd64`, `win64`, and
-   `linux-rpi` binaries and attaches archives to the GitHub Release.
+9. The GitHub Actions release workflow builds `linux-x86_64`,
+   `windows-x86_64`, and `linux-arm64` binaries and attaches archives to the
+   GitHub Release.
