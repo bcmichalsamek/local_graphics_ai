@@ -109,24 +109,53 @@ SCRIPTS=(generate manage tui term_image)
 FILES=()
 
 # Include package metadata required by importlib.metadata.
+# Some dependencies vary with platform or release (for example sniffio may
+# or may not be present depending on the installed anyio/httpx versions), and
+# Nuitka fails hard if metadata is requested for a missing distribution.  Ask
+# the build venv which requested names are actually installed and include
+# metadata only for those.
 metadata_args_for() {
+  local dists=()
   case "$1" in
     generate)
-      printf '%s\n' \
-        accelerate anyio certifi charset-normalizer diffusers \
-        filelock fsspec h11 hf-xet httpcore httpx huggingface_hub idna Jinja2 \
-        MarkupSafe mpmath networkx numpy packaging pillow psutil Pygments \
-        PyYAML regex requests rich safetensors sentencepiece sniffio sympy \
+      dists=(
+        accelerate anyio certifi charset-normalizer diffusers
+        filelock fsspec h11 hf-xet httpcore httpx huggingface_hub idna Jinja2
+        MarkupSafe mpmath networkx numpy packaging pillow psutil Pygments
+        PyYAML regex requests rich safetensors sentencepiece sniffio sympy
         tokenizers torch tqdm transformers typing_extensions urllib3 zstandard
+      )
       ;;
     manage)
-      printf '%s\n' \
-        certifi charset-normalizer filelock hf-xet huggingface_hub idna numpy \
+      dists=(
+        certifi charset-normalizer filelock hf-xet huggingface_hub idna numpy
         pillow PyYAML requests tqdm typing_extensions urllib3 zstandard
+      )
       ;;
     *)
+      return 0
       ;;
   esac
+
+  "$PY" - "${dists[@]}" <<'PYTHON'
+import importlib.metadata
+import sys
+
+
+def normalize(name: str) -> str:
+    return name.lower().replace("_", "-").replace(".", "-")
+
+
+installed = set()
+for distribution in importlib.metadata.distributions():
+    name = distribution.metadata.get("Name")
+    if name:
+        installed.add(normalize(name))
+
+for requested in sys.argv[1:]:
+    if normalize(requested) in installed:
+        print(requested)
+PYTHON
 }
 
 for name in "${SCRIPTS[@]}"; do

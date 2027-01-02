@@ -29,6 +29,10 @@ Unreleased
   - Docs: README/readme.txt/doc/tui.txt/doc/usage.txt updated; added tracked
     webimg/ directory with capture guidance for TUI, CLI, caca, and
     image-viewer terminal GIF demos.
+  - build_release.sh: include Nuitka distribution metadata only for packages
+    actually installed in the build venv.  Fixes the GitHub Actions release
+    failure "could not find distribution 'sniffio' for which metadata was
+    asked to be included" and avoids similar errors on other platforms.
 
 0.2.0  (2026-12-25)
   - First release with standalone release binaries: generate, manage, tui,
